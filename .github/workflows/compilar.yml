@@ -12,7 +12,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.14.3 }
       - id: g
-        run: mkdir -p s && set -o pipefail && gradle testDebugUnitTest assembleDebug assembleRelease --console=plain --stacktrace 2>&1 | tee s/compilar.txt
+        run: |
+          mkdir -p s; set -o pipefail
+          for i in 1 2 3 4; do
+            if gradle testDebugUnitTest assembleDebug assembleRelease --console=plain 2>&1 | tee s/compilar.txt; then exit 0; fi
+            grep -qE "status code (429|5..)|timed out" s/compilar.txt || exit 1   # solo se reintenta si falló una descarga
+            sleep $((i * 60))
+          done; exit 1
       - if: always()
         run: cp app/build/outputs/apk/release/*.apk app/build/outputs/apk/debug/*.apk s/ || true; cp -r app/build/test-results s/ || true; ls -R s | head -30
       - if: always()
