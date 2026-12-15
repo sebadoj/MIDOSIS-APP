@@ -14,7 +14,7 @@ jobs:
       - id: g
         run: mkdir -p s && set -o pipefail && gradle testDebugUnitTest assembleDebug assembleRelease --console=plain --stacktrace 2>&1 | tee s/compilar.txt
       - if: always()
-        run: cp app/build/outputs/apk/release/*.apk app/build/outputs/apk/debug/*.apk s/ 2>/dev/null; cp -r app/build/test-results s/ 2>/dev/null; ls -R s | head -30
+        run: cp app/build/outputs/apk/release/*.apk app/build/outputs/apk/debug/*.apk s/ || true; cp -r app/build/test-results s/ || true; ls -R s | head -30
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: compilado, path: s }
@@ -40,7 +40,7 @@ jobs:
           script: bash -c "set -o pipefail; mkdir -p r; python3 pruebas/emulador.py r s/app-debug.apk 2>&1 | tee r/resultado.txt"
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: emulador-${{ matrix.api }}, path: r }
+        with: { name: "emulador-${{ matrix.api }}", path: r }
   guardar:
     needs: [compilar, emulador]
     if: always()
