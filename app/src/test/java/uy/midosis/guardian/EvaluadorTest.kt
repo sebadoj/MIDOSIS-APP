@@ -39,6 +39,10 @@ class EvaluadorTest {
         assertEquals("ok", Evaluador.estado(l(3, 112), A)); assertEquals("baja", Evaluador.estado(l(3, 69), A)); assertEquals("alta", Evaluador.estado(l(3, 181), A))
         assertEquals("vieja", Evaluador.estado(l(11, 112), A)); assertEquals("nada", Evaluador.estado(null, A)); assertEquals("baja", Evaluador.estado(l(1, 40, "LO"), A))
     }
+    @Test fun cuandoPideFresca() {
+        val p = Prefs(); fun f(min: Int, v: Int, tr: String = "estable") = Evaluador.pedirFresca(p, Lectura(A - min * M, v, tr, ""), A)
+        assertFalse(f(1, 130)); assertFalse(f(2, 200)); assertTrue(f(3, 130)); assertTrue(f(9, 130)); assertTrue(f(0, 99)); assertTrue(f(0, 180, "baja")); assertTrue(f(0, 125, "baja45")); assertTrue(Evaluador.pedirFresca(p, null, A))
+    }
     @Test fun direccion() {
         assertTrue(Planilla.direccionOk("https://script.google.com/macros/s/AKfy_cb-1/exec"))
         for (u in listOf("http://script.google.com/macros/s/a/exec", "https://otra.com/exec", "https://script.google.com.otra.com/a/exec", "https://script.google.com/macros/s/a/dev", "")) assertFalse(u, Planilla.direccionOk(u))

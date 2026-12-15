@@ -131,7 +131,7 @@ class MainActivity : Activity() {
             r.addView(TextView(this).apply { text = (if (si) "✓  " else "✗  ") + n; textSize = 16f; setTextColor(getColor(if (si) R.color.tinta else R.color.baja)) }, LinearLayout.LayoutParams(0, -2, 1f))
             if (!si) r.addView(chico("Activar", f))
         }
-        texto(permisos, "En Samsung, además: Ajustes → Batería → Límites de uso en segundo plano → Apps que nunca se suspenden → agregar MIDOSIS Guardián.", 14f, false, R.color.suave)
+        texto(permisos, "En Samsung, además: Ajustes → Batería → Límites de uso en segundo plano → Aplicaciones sin autosuspensión (o «nunca suspendidas») → + → MIDOSIS Guardián.", 14f, false, R.color.suave)
         boton(permisos, "Abrir ajustes de batería", false) { ir(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
     }
     private fun pedirNotif() {

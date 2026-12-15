@@ -33,7 +33,7 @@ object Planilla {
     fun actualizar(d: Datos) {
         try {
             val antes = System.currentTimeMillis()
-            val o = pedir(d, "glucosa", "&horas=6&fresco=1")
+            val o = pedir(d, "glucosa", "&horas=6" + if (Evaluador.pedirFresca(d.prefs, d.lectura, d.ahora())) "&fresco=1" else "")
             if (o.optInt("glu") != 1 || o.optBoolean("falta")) throw Falla("script", "Falta instalar Sensor.gs (versión 23) en la planilla")
             val medio = (antes + System.currentTimeMillis()) / 2
             val dif = o.optLong("ahora", medio) - medio

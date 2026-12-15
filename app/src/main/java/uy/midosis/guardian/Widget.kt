@@ -21,6 +21,8 @@ class Widget : AppWidgetProvider() {
 
     companion object {
         fun actualizar(c: Context) {
+            // Antes del primer desbloqueo tras un reinicio no hay widgets: preguntar daría error
+            if (!c.getSystemService(android.os.UserManager::class.java).isUserUnlocked) return
             val m = AppWidgetManager.getInstance(c) ?: return
             val ids = m.getAppWidgetIds(ComponentName(c, Widget::class.java))
             if (ids.isEmpty()) return

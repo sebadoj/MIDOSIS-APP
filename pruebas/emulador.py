@@ -16,7 +16,7 @@ def espera(f, seg, paso=2):
         except Exception: pass
         time.sleep(paso)
     return 0
-def bit(): m = re.search(r'name="bitacora">(.*?)</string>', sh(f'run-as {P} cat /data/user_de/0/{P}/shared_prefs/guardian.xml'), re.S); return html.unescape(m.group(1)) if m else ''
+def bit(): f = f'cat /data/user_de/0/{P}/shared_prefs/guardian.xml'; m = re.search(r'name="bitacora">(.*?)</string>', sh(f'run-as {P} {f}') or sh(f), re.S); return html.unescape(m.group(1)) if m else ''
 def notif():
     """Textos de las notificaciones de la app"""
     d = sh('dumpsys notification --noredact'); return ' || '.join(re.findall(r'android\.(?:title|text)=String \((.*?)\)\n', '\n'.join(x for x in re.split(r'(?=NotificationRecord\()', d) if f'pkg={P} ' in x[:200])))
@@ -53,7 +53,7 @@ t = time.time(); poner(v=62, tr='baja45'); e = espera(lambda: 'ALARMA baja 62' i
 time.sleep(3); ok('prende la pantalla', prendida()); ok('pantalla completa sobre el bloqueo', arriba()); ok('suena por el canal de alarma', sonando()); foto('08-baja-bloqueado')
 ok('sigue bloqueado', re.search(r'(mKeyguardShowing|isKeyguardShowing|showing)=true', sh('dumpsys window') + sh('dumpsys activity activities')))
 sh('input keyevent 4'); time.sleep(1); ok('volver no la cierra', arriba() and sonando())
-ok('toca silenciar', tocar('Ya lo estoy tratando')); ok('se calla', espera(lambda: not sonando(), 8, 1)); ok('vuelve el volumen de antes', volumen() == v0, f'{v0} -> {volumen()}'); ok('se cierra la pantalla', not arriba())
+ok('toca silenciar', tocar('Ya lo estoy tratando')); ok('se calla', espera(lambda: not sonando(), 8, 1)); ok('vuelve el volumen de antes', espera(lambda: volumen() == v0, 5, 1), f'{v0} -> {volumen()}'); ok('se cierra la pantalla', not arriba())
 apagar(); time.sleep(70); ok('atendida: no vuelve enseguida', bit().count('ALARMA baja 62') == 1 and not sonando())
 
 print('--- sin atender'); cfg('--ez olvidar true'); apagar(); poner(v=58, tr='baja'); ok('suena', espera(lambda: 'ALARMA baja 58' in bit(), 100))
@@ -71,16 +71,18 @@ print('--- Android mata la app'); poner(v=115, tr='estable'); espera(lambda: '11
 e = espera(lambda: sh(f'pidof {P}').strip() not in ('', pid), 130); ok('vuelve sola', e, f'{e} s'); poner(v=117); ok('y actualiza', espera(lambda: '117' in notif(), 130))
 
 print('--- sin datos'); cfg('--ez olvidar true'); poner(v=120, edad=12); ok('a los 12 min dice SIN DATOS', espera(lambda: 'SIN DATOS' in notif(), 100), notif()); sh('cmd statusbar expand-notifications'); time.sleep(2); sh('cmd statusbar collapse')
-abrir(); foto('10-vieja'); sh('input keyevent 3'); ok('sin alarma todavía', 'ALARMA sinDatos' not in bit())
+sh('input keyevent 224'); sh('locksettings clear --old 1234; wm dismiss-keyguard'); time.sleep(2); abrir(); foto('10-vieja'); sh('locksettings set-pin 1234'); sh('input keyevent 3'); ok('sin alarma todavía', 'ALARMA sinDatos' not in bit())
 cfg('--ez olvidar true'); apagar(); poner(v=120, edad=31); ok('a los 31 min suena', espera(lambda: 'ALARMA sinDatos' in bit(), 100)); time.sleep(3); foto('11-sin-datos'); cfg('--ez atender true')
-cfg('--ez olvidar true'); apagar(); poner(v=64, edad=16); ok('baja y 16 min sin datos: suena', espera(lambda: bit().count('ALARMA sinDatos') == 2, 100)); cfg('--ez atender true')
+sh('input keyevent 3'); poner(v=64, edad=16); n = bit().count('ALARMA sinDatos'); cfg('--ez olvidar true'); apagar(); ok('baja y 16 min sin datos: suena', espera(lambda: bit().count('ALARMA sinDatos') > n, 100)); cfg('--ez atender true')
 poner(v=118, tr='estable', modo='caida'); cfg('--ez olvidar true'); ok('sin conexión: lo dice y no inventa', espera(lambda: 'Sin lecturas' in notif(), 100), notif()); poner(v=118, modo='bien')
 
-print('--- reinicio, sin desbloquear'); espera(lambda: '118' in notif(), 100); adb('reboot'); time.sleep(15); adb('wait-for-device'); arranco()
+print('--- reinicio, sin desbloquear'); espera(lambda: '118' in notif(), 100); adb('reboot'); time.sleep(15); adb('wait-for-device'); arranco(); adb('root'); time.sleep(4); adb('wait-for-device')
 e = espera(lambda: '118' in notif(), 200); ok('arranca antes de poner el PIN', e, f'{e} s'); ok('lo hizo sin desbloquear', 'sin desbloquear' in bit())
 cfg('--ez olvidar true'); apagar(); poner(v=60, tr='baja'); e = espera(lambda: 'ALARMA baja 60' in bit(), 120); ok('la baja suena sin desbloquear', e, f'{e} s'); time.sleep(4); ok('suena y se ve', sonando() and arriba()); foto('12-reinicio'); cfg('--ez atender true')
-sh('input keyevent 82'); time.sleep(1); sh('input text 1234; input keyevent 66'); ok('desbloqueado sigue', espera(lambda: re.search('prendido$', bit(), re.M), 90)); sh('locksettings clear --old 1234')
-poner(v=265, tr='sube'); cfg('--ez olvidar true'); apagar(); ok('la alta suena', espera(lambda: 'ALARMA alta 265' in bit(), 100)); time.sleep(3); foto('13-alta'); ok('toca Entendido', tocar('Entendido')); ok('se calla', espera(lambda: not sonando(), 8, 1))
+sh('input keyevent 82'); time.sleep(1); sh('input text 1234; input keyevent 66'); ok('desbloqueado sigue', espera(lambda: re.search('prendido$', bit(), re.M), 90)); ok('sin errores en los ciclos', 'Error en el ciclo' not in bit()); sh('locksettings clear --old 1234')
+poner(v=130, tr='estable'); cfg('--ez olvidar true'); apagar(); espera(lambda: '130' in notif(), 100); poner(v=265, tr='sube'); ok('la alta suena', espera(lambda: 'ALARMA alta 265' in bit(), 100)); time.sleep(3); foto('13-alta'); ok('toca Entendido', tocar('Entendido')); ok('se calla', espera(lambda: not sonando(), 8, 1))
+print('--- con el teléfono en uso'); sh('input keyevent 224; wm dismiss-keyguard'); abrir(); sh('input keyevent 3'); poner(v=63, tr='baja45'); ok('la baja suena en uso', espera(lambda: 'ALARMA baja 63' in bit(), 100, 1)); time.sleep(1); foto('14-en-uso'); ok('se oye', sonando())
+sh('cmd statusbar expand-notifications'); time.sleep(2); foto('15-en-uso-panel'); ok('botón en el aviso', tocar('Silenciar 15 min')); ok('se calla', espera(lambda: not sonando(), 8, 1)); sh('cmd statusbar collapse')
 open(f'{S}/bitacora.txt', 'w').write(bit()); open(f'{S}/logcat.txt', 'w').write('\n'.join(l for l in adb('logcat', '-d').stdout.split('\n') if re.search(r'GUARDIAN|midosis|AndroidRuntime', l))[-60000:])
 ok('sin caídas', 'FATAL EXCEPTION' not in open(f'{S}/logcat.txt').read())
 m = [n for c, n in R if not c]; print(f'\nAPI {sdk}: {len(R) - len(m)} OK, {len(m)} MAL'); [print('  MAL:', x) for x in m]; sys.exit(1 if m else 0)

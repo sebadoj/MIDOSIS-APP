@@ -50,6 +50,13 @@ object Evaluador {
         else -> "ok"
     }
 
+    /**
+     * ¿Pedirle a la planilla que consulte la nube ya? Si la lectura es reciente y está tranquila alcanza con la que tiene
+     * (así no se le pide a Abbott cada minuto todo el día). Cerca de una baja, o si se está poniendo vieja, sí.
+     */
+    fun pedirFresca(p: Prefs, l: Lectura?, ahora: Long) = l == null || ahora - l.t >= 3 * MIN - 5_000 || l.v < p.baja + 30 || l.nota == "LO" ||
+        l.tr == "baja" || (l.tr == "baja45" && l.v < p.baja + 60)
+
     fun flecha(tr: String) = when (tr) { "sube" -> "↑"; "sube45" -> "↗"; "estable" -> "→"; "baja45" -> "↘"; "baja" -> "↓"; else -> "" }
     fun valor(l: Lectura) = l.nota.ifEmpty { l.v.toString() }
     fun hace(ms: Long): String {

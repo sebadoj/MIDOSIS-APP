@@ -9,6 +9,8 @@ class H(http.server.BaseHTTPRequestHandler):
             for k, x in q.items(): E[k] = int(x) if k in ('v', 'edad') else x
             E['fijo'] = a - E['edad'] * 60000 if 'edad' in q else None
         elif p.path == '/pedidos': r = PEDIDOS
+        elif p.path == '/exec':  # como Google: primero redirige a otra dirección
+            self.send_response(302); self.send_header('Location', '/eco?' + p.query); self.end_headers(); return
         elif E['modo'] == 'caida': self.send_error(500); return
         elif q.get('clave') != CLAVE or E['modo'] == 'clave': r = dict(ok=False, error='clave')
         elif q.get('accion') == 'probar': r = dict(ok=True, rol='familia', version=23)
