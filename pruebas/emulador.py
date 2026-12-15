@@ -85,7 +85,7 @@ if not CORTA:
     cfg('--ez olvidar true'); apagar(); poner(v=60, tr='baja'); e = espera(lambda: 'ALARMA baja 60' in bit(), 120); ok('la baja suena sin desbloquear', e, f'{e} s'); time.sleep(4); ok('suena y se ve', sonando() and arriba()); foto('12-reinicio'); cfg('--ez atender true')
     sh('input keyevent 82'); time.sleep(1); sh('input text 1234; input keyevent 66'); ok('desbloqueado sigue', espera(lambda: re.search('prendido$', bit(), re.M), 90)); ok('sin errores en los ciclos', 'Error en el ciclo' not in bit()); sh('locksettings clear --old 1234')
     poner(v=130, tr='estable'); cfg('--ez olvidar true'); apagar(); espera(lambda: '130' in notif(), 100); poner(v=265, tr='sube'); ok('la alta suena', espera(lambda: 'ALARMA alta 265' in bit(), 100)); time.sleep(3); foto('13-alta'); ok('toca Entendido', tocar('Entendido')); ok('se calla', espera(lambda: not sonando(), 8, 1))
-print('--- sonido de día y de noche'); sh('input keyevent 224; wm dismiss-keyguard'); cfg('--ez olvidar true')
+print('--- sonido de día y de noche'); sh('input keyevent 224; locksettings clear --old 1234'); sh('input keyevent 224; wm dismiss-keyguard'); cfg('--ez olvidar true')
 mx = int(re.search(r'STREAM_ALARM:.*?Max: (\d+)', sh('dumpsys audio'), re.S).group(1)); esp = lambda p: str(max(1, int(mx * p / 100 + .5)))
 ah = int(sh("date +%H").strip()) * 60
 for nom, de, ha, pc in (('día', (ah + 180) % 1440, (ah + 240) % 1440, 50), ('noche', (ah - 60) % 1440, (ah + 120) % 1440, 80)):

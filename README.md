@@ -5,7 +5,9 @@ Lee la planilla de MIDOSIS (`Sensor.gs` v23) una vez por minuto; no lee el senso
 **No reemplaza las alarmas de la app del sensor**, que quedan siempre prendidas.
 
 ## Instalar en el celular
-**[Bajar MIDOSIS Guardián 0.1-beta1](https://github.com/sebadoj/MIDOSIS-APP/raw/main/instalar/MIDOSIS-Guardian-0.1-beta1.apk)** y abrir el archivo bajado.
+**[Bajar MIDOSIS Guardián 0.2-beta1](https://github.com/sebadoj/MIDOSIS-APP/raw/main/instalar/MIDOSIS-Guardian-0.2-beta1.apk)** y abrir el archivo bajado. Se instala encima de la anterior.
+
+0.2: sonido y volumen de día y de noche. La anterior: [0.1-beta1](https://github.com/sebadoj/MIDOSIS-APP/raw/main/instalar/MIDOSIS-Guardian-0.1-beta1.apk).
 Usar solo el de la carpeta `instalar/`: los de la rama `compilado` son de las pruebas automáticas.
 
 ## Para desarrollar
