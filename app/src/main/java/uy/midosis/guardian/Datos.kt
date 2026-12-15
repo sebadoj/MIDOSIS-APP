@@ -1,0 +1,80 @@
+package uy.midosis.guardian
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Lo que el guardián recuerda. Queda en el espacio privado de la app; no entra en las copias de seguridad.
+ * Usa el almacenamiento "del dispositivo" para poder arrancar tras un reinicio, antes del primer desbloqueo.
+ */
+class Datos private constructor(c: Context) {
+    private val s: SharedPreferences = c.createDeviceProtectedStorageContext().getSharedPreferences("guardian", Context.MODE_PRIVATE)
+
+    var url: String get() = s.getString("url", "")!!; set(v) = put("url", v)
+    var clave: String get() = s.getString("clave", "")!!; set(v) = put("clave", v)
+    val conectado get() = url.isNotEmpty() && clave.isNotEmpty()
+
+    /** Diferencia entre la hora de la planilla y la del celular. */
+    var desfase: Long get() = s.getLong("desfase", 0); set(v) { s.edit().putLong("desfase", v).apply() }
+    fun ahora() = System.currentTimeMillis() + desfase
+
+    var activo: Boolean get() = s.getBoolean("activo", true); set(v) { s.edit().putBoolean("activo", v).apply() }
+    /** "" si la última consulta anduvo; si no: red, clave, script, libre */
+    var error: String get() = s.getString("error", "")!!; set(v) = put("error", v)
+    var errorMsg: String get() = s.getString("errorMsg", "")!!; set(v) = put("errorMsg", v)
+    var ultimoCiclo: Long get() = s.getLong("ciclo", 0); set(v) { s.edit().putLong("ciclo", v).commit() }
+    var ultimaConsultaOk: Long get() = s.getLong("consultaOk", 0); set(v) { s.edit().putLong("consultaOk", v).apply() }
+    var cadaMin: Int get() = s.getInt("cada", 1); set(v) { s.edit().putInt("cada", v).apply() }
+    var volumen: Int get() = s.getInt("volumen", 80); set(v) { s.edit().putInt("volumen", v).apply() }
+
+    var lectura: Lectura?
+        get() = leer(s.getString("lectura", "")!!)
+        set(v) = put("lectura", if (v == null) "" else JSONObject().put("t", v.t).put("v", v.v).put("tr", v.tr).put("nota", v.nota).toString())
+
+    /** [[hora ms, mg/dL], ...] de las últimas horas */
+    var serie: String get() = s.getString("serie", "[]")!!; set(v) = put("serie", v)
+    fun puntos(desde: Long): List<Pair<Long, Int>> {
+        val out = ArrayList<Pair<Long, Int>>()
+        try { val a = JSONArray(serie); for (i in 0 until a.length()) { val p = a.getJSONArray(i); if (p.getLong(0) >= desde) out.add(p.getLong(0) to p.getInt(1)) } } catch (_: Exception) {}
+        val l = lectura
+        if (l != null && l.t >= desde && (out.isEmpty() || l.t > out.last().first)) out.add(l.t to l.v)
+        return out
+    }
+
+    var prefs: Prefs
+        get() = Evaluador.limpiar(Prefs(s.getInt("baja", 70), s.getInt("alta", 250), s.getInt("bajando", 1), s.getInt("subiendo", 0), s.getInt("sinDatos", 30)))
+        set(v) { val p = Evaluador.limpiar(v); s.edit().putInt("baja", p.baja).putInt("alta", p.alta).putInt("bajando", p.bajando).putInt("subiendo", p.subiendo).putInt("sinDatos", p.sinDatos).apply() }
+
+    /** Cuándo sonó cada alarma. */
+    @Synchronized fun avisado(): MutableMap<String, Long> {
+        val m = HashMap<String, Long>()
+        try { val o = JSONObject(s.getString("avisado", "{}")!!); for (k in o.keys()) m[k] = o.getLong(k) } catch (_: Exception) {}
+        return m
+    }
+    @Synchronized fun guardarAvisado(m: Map<String, Long>) { s.edit().putString("avisado", JSONObject(m as Map<*, *>).toString()).commit() }
+
+    /* ---- Bitácora: para la semana de prueba ---- */
+    @Synchronized fun anotar(txt: String) {
+        val a = bitacora().toMutableList()
+        a.add(0, SimpleDateFormat("yyyyMMdd HH:mm:ss", Locale.US).format(Date()) + "  " + txt)
+        s.edit().putString("bitacora", a.take(400).joinToString("\n")).commit()
+        android.util.Log.i("GUARDIAN", txt)
+    }
+    fun bitacora(): List<String> = s.getString("bitacora", "")!!.split("\n").filter { it.isNotEmpty() }
+
+    private fun put(k: String, v: String) { s.edit().putString(k, v).apply() }
+
+    companion object {
+        @Volatile private var i: Datos? = null
+        fun de(c: Context): Datos = i ?: synchronized(this) { i ?: Datos(c.applicationContext).also { i = it } }
+        fun leer(t: String): Lectura? = try {
+            if (t.isEmpty()) null else { val o = JSONObject(t); Lectura(o.getLong("t"), o.getInt("v"), o.optString("tr", ""), o.optString("nota", "")) }
+        } catch (_: Exception) { null }
+        fun hora(ms: Long): String = SimpleDateFormat("HH:mm", Locale.US).format(Date(ms))
+    }
+}

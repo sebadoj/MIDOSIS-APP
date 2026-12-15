@@ -1,0 +1,10 @@
+<resources>
+    <style name="Tema" parent="android:Theme.DeviceDefault.DayNight">
+        <item name="android:windowNoTitle">true</item><item name="android:windowActionBar">false</item>
+        <item name="android:windowBackground">@color/fondo</item><item name="android:statusBarColor">@color/fondo</item>
+        <item name="android:navigationBarColor">@color/fondo</item><item name="android:colorAccent">@color/acento</item>
+        <item name="android:windowLightStatusBar">@bool/claro</item><item name="android:textColor">@color/tinta</item>
+    </style>
+    <style name="Tema.Alarma" parent="android:Theme.DeviceDefault.NoActionBar"><item name="android:windowNoTitle">true</item></style>
+    <bool name="claro">true</bool>
+</resources>

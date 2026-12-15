@@ -1,0 +1,54 @@
+name: Compilar y probar
+on: { push: { branches: [main] }, workflow_dispatch: {} }
+permissions: { contents: write }
+concurrency: { group: compilar, cancel-in-progress: true }
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.14.3 }
+      - id: g
+        run: mkdir -p s && set -o pipefail && gradle testDebugUnitTest assembleDebug assembleRelease --console=plain --stacktrace 2>&1 | tee s/compilar.txt
+      - if: always()
+        run: cp app/build/outputs/apk/release/*.apk app/build/outputs/apk/debug/*.apk s/ 2>/dev/null; cp -r app/build/test-results s/ 2>/dev/null; ls -R s | head -30
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: compilado, path: s }
+  emulador:
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { api: [34, 36] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: compilado, path: s }
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: nohup python3 pruebas/servidor.py > /dev/null 2>&1 &
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          script: bash -c "set -o pipefail; mkdir -p r; python3 pruebas/emulador.py r s/app-debug.apk 2>&1 | tee r/resultado.txt"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: emulador-${{ matrix.api }}, path: r }
+  guardar:
+    needs: [compilar, emulador]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/r }
+      - run: |
+          git checkout --orphan compilado && git rm -rfq . && cp -r /tmp/r/. . && echo "${{ github.sha }}" > commit.txt && git add -A
+          git -c user.name=compilador -c user.email=actions@users.noreply.github.com commit -qm "Compilado de ${{ github.sha }}" && git push -f origin compilado

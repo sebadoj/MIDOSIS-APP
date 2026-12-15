@@ -1,0 +1,5 @@
+<resources>
+    <color name="fondo">#08111B</color><color name="tarjeta">#121D2A</color><color name="tinta">#EDF4FA</color>
+    <color name="suave">#9DB0C2</color><color name="linea">#233245</color><color name="acento">#5CB6F2</color>
+    <color name="ok">#4CCB98</color><color name="alta">#F2A54A</color><color name="baja">#FF8078</color><color name="vieja">#9DB0C2</color>
+</resources>
