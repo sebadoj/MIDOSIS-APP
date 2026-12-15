@@ -30,7 +30,8 @@ object Alarma {
 
     private val ATRIB = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
 
-    fun sonar(c0: Context, k: String, l: Lectura) {
+    /** noche: null = según la hora; en las pruebas se elige cuál se quiere oír. */
+    fun sonar(c0: Context, k: String, l: Lectura, noche: Boolean? = null) {
         val c = c0.applicationContext
         mano.post {
             val a = activa
@@ -39,10 +40,11 @@ object Alarma {
             activa = Activa(k, l, System.currentTimeMillis())
             val seg = when (k) { "baja" -> 120L; "sinDatos" -> 45L; "prueba" -> 60L; else -> 30L }
             despierto = c.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "midosis:alarma").apply { acquire((seg + 5) * 1000) }
-            Datos.de(c).anotar("ALARMA $k ${Evaluador.valor(l)} (lectura de las ${Datos.hora(l.t)})")
+            val n = noche ?: Datos.de(c).esNoche()
+            Datos.de(c).anotar("ALARMA $k ${Evaluador.valor(l)} (lectura de las ${Datos.hora(l.t)}) · sonido de ${if (n) "noche" else "día"}")
             Avisos.nm(c).cancel(Avisos.ALARMA) // para que vuelva a abrir la pantalla completa
             Avisos.nm(c).notify(Avisos.ALARMA, Avisos.alarma(c, k, l, true))
-            sonido(c); vibrar(c, k)
+            sonido(c, n); vibrar(c, k)
             fin = Runnable { vencida(c) }.also { mano.postDelayed(it, seg * 1000) }
             alCambiar?.invoke()
         }
@@ -74,20 +76,22 @@ object Alarma {
         alCambiar?.invoke()
     }
 
-    private fun sonido(c: Context) {
-        val am = c.getSystemService(AudioManager::class.java)
+    private fun sonido(c: Context, noche: Boolean) {
+        val d = Datos.de(c); val am = c.getSystemService(AudioManager::class.java)
         try {
-            val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM); val quiero = Math.max(1, max * Datos.de(c).volumen / 100)
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM); val quiero = Math.max(1, Math.round(max * (if (noche) d.volumenNoche else d.volumenDia) / 100f))
             volumenAntes = am.getStreamVolume(AudioManager.STREAM_ALARM)
             am.setStreamVolume(AudioManager.STREAM_ALARM, quiero, 0)
         } catch (e: Exception) { volumenAntes = -1; Datos.de(c).anotar("No se pudo subir el volumen de alarma") }
-        for (u in listOf(Settings.System.DEFAULT_ALARM_ALERT_URI, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))) {
+        // El tono elegido; si no se puede abrir (lo borraron, o el teléfono recién prendió y sigue bloqueado), los del sistema
+        val elegido = (if (noche) d.tonoNoche else d.tonoDia).let { if (it.isEmpty()) null else android.net.Uri.parse(it) }
+        for (u in listOf(elegido, Settings.System.DEFAULT_ALARM_ALERT_URI, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))) {
             if (u == null) continue
             val m = MediaPlayer()
             try {
                 m.setAudioAttributes(ATRIB); m.setDataSource(c, u); m.isLooping = true; m.setWakeMode(c, PowerManager.PARTIAL_WAKE_LOCK); m.prepare(); m.start()
                 musica = m; return
-            } catch (e: Exception) { m.release() }
+            } catch (e: Exception) { m.release(); if (u == elegido) d.anotar("No se pudo abrir el tono elegido: suena el del teléfono") }
         }
         // Sin ningún tono en el teléfono: un pitido propio
         try {

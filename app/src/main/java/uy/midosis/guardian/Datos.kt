@@ -30,7 +30,15 @@ class Datos private constructor(c: Context) {
     var ultimoCiclo: Long get() = s.getLong("ciclo", 0); set(v) { s.edit().putLong("ciclo", v).commit() }
     var ultimaConsultaOk: Long get() = s.getLong("consultaOk", 0); set(v) { s.edit().putLong("consultaOk", v).apply() }
     var cadaMin: Int get() = s.getInt("cada", 1); set(v) { s.edit().putInt("cada", v).apply() }
-    var volumen: Int get() = s.getInt("volumen", 80); set(v) { s.edit().putInt("volumen", v).apply() }
+    /* ---- Sonido: uno de día y otro de noche. Vacío = la alarma del teléfono. ---- */
+    // De noche arranca con el volumen que ya estaba elegido; de día, más bajo
+    var volumenNoche: Int get() = s.getInt("volumenNoche", s.getInt("volumen", 80)).coerceIn(NOCHE_MIN, 100); set(v) { s.edit().putInt("volumenNoche", v).apply() }
+    var volumenDia: Int get() = s.getInt("volumenDia", 50).coerceIn(DIA_MIN, 100); set(v) { s.edit().putInt("volumenDia", v).apply() }
+    var tonoNoche: String get() = s.getString("tonoNoche", "")!!; set(v) = put("tonoNoche", v)
+    var tonoDia: String get() = s.getString("tonoDia", "")!!; set(v) = put("tonoDia", v)
+    var nocheDesde: Int get() = s.getInt("nocheDesde", 22 * 60); set(v) { s.edit().putInt("nocheDesde", v).apply() }
+    var nocheHasta: Int get() = s.getInt("nocheHasta", 8 * 60); set(v) { s.edit().putInt("nocheHasta", v).apply() }
+    fun esNoche(): Boolean { val c = java.util.Calendar.getInstance(); return Evaluador.esNoche(c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE), nocheDesde, nocheHasta) }
 
     var lectura: Lectura?
         get() = leer(s.getString("lectura", "")!!)
@@ -70,6 +78,8 @@ class Datos private constructor(c: Context) {
     private fun put(k: String, v: String) { s.edit().putString(k, v).apply() }
 
     companion object {
+        const val DIA_MIN = 10; const val NOCHE_MIN = 30
+        fun hm(m: Int) = "%02d:%02d".format(m / 60, m % 60)
         @Volatile private var i: Datos? = null
         fun de(c: Context): Datos = i ?: synchronized(this) { i ?: Datos(c.applicationContext).also { i = it } }
         fun leer(t: String): Lectura? = try {

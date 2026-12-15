@@ -43,6 +43,11 @@ class EvaluadorTest {
         val p = Prefs(); fun f(min: Int, v: Int, tr: String = "estable") = Evaluador.pedirFresca(p, Lectura(A - min * M, v, tr, ""), A)
         assertFalse(f(1, 130)); assertFalse(f(2, 200)); assertTrue(f(3, 130)); assertTrue(f(9, 130)); assertTrue(f(0, 99)); assertTrue(f(0, 180, "baja")); assertTrue(f(0, 125, "baja45")); assertTrue(Evaluador.pedirFresca(p, null, A))
     }
+    @Test fun diaYNoche() {
+        fun n(h: Int, m: Int = 0, a: Int = 22 * 60, b: Int = 8 * 60) = Evaluador.esNoche(h * 60 + m, a, b)
+        assertTrue(n(22)); assertTrue(n(0)); assertTrue(n(7, 59)); assertFalse(n(8)); assertFalse(n(21, 59)); assertFalse(n(14))
+        assertTrue(n(2, 0, 60, 300)); assertFalse(n(23, 0, 60, 300)); assertFalse(n(10, 0, 600, 600))
+    }
     @Test fun direccion() {
         assertTrue(Planilla.direccionOk("https://script.google.com/macros/s/AKfy_cb-1/exec"))
         for (u in listOf("http://script.google.com/macros/s/a/exec", "https://otra.com/exec", "https://script.google.com.otra.com/a/exec", "https://script.google.com/macros/s/a/dev", "")) assertFalse(u, Planilla.direccionOk(u))

@@ -28,7 +28,7 @@ class GuardianService : Service() {
         when (i?.action) {
             ATENDER -> Alarma.atender(this)
             REPONER -> {}
-            PRUEBA -> Alarma.sonar(this, "prueba", Lectura(Datos.de(this).ahora(), 0, "", "PRUEBA"))
+            PRUEBA -> Alarma.sonar(this, "prueba", Lectura(Datos.de(this).ahora(), 0, "", "PRUEBA"), if (i.hasExtra("noche")) i.getBooleanExtra("noche", false) else null)
             else -> { Latido.programar(this); ciclo() }
         }
         return START_STICKY
@@ -56,8 +56,8 @@ class GuardianService : Service() {
         const val CICLO = "uy.midosis.CICLO"; const val ATENDER = "uy.midosis.ATENDER"; const val REPONER = "uy.midosis.REPONER"; const val PRUEBA = "uy.midosis.PRUEBA"
         @Volatile var alActualizar: (() -> Unit)? = null
 
-        fun arrancar(c: Context, accion: String = CICLO): Boolean = try {
-            c.startForegroundService(Intent(c, GuardianService::class.java).setAction(accion)); true
+        fun arrancar(c: Context, accion: String = CICLO, noche: Boolean? = null): Boolean = try {
+            c.startForegroundService(Intent(c, GuardianService::class.java).setAction(accion).apply { if (noche != null) putExtra("noche", noche) }); true
         } catch (e: Exception) { Datos.de(c).anotar("Android no dejó arrancar el guardián: ${e.javaClass.simpleName}"); false }
 
         fun pasada(c: Context) {

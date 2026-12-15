@@ -5,11 +5,13 @@ import android.app.Activity
 import android.app.AlarmManager
 import android.app.AlertDialog
 import android.app.NotificationManager
+import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -62,6 +64,7 @@ class MainActivity : Activity() {
         ahora = tarjeta()
         permisos = tarjeta()
         alarmas()
+        sonidos()
         val t = tarjeta(); titulo(t, "Este celular")
         boton(t, "Ver la bitácora", false) { bitacora() }
         boton(t, "Cambiar la conexión", false) {
@@ -142,6 +145,63 @@ class MainActivity : Activity() {
     private fun ir(i: Intent) { try { startActivity(i) } catch (_: Exception) { try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) {} } }
 
     /* ---- Alarmas ---- */
+    /* ---- Sonido de día y de noche ---- */
+    private var tonoDe = false // cuál se está eligiendo: true = noche
+    private val nomTono = HashMap<Boolean, Button>()
+    private fun tono(noche: Boolean) = if (noche) d.tonoNoche else d.tonoDia
+    private fun nombreTono(noche: Boolean): String {
+        val u = tono(noche); if (u.isEmpty()) return "El de la alarma del teléfono"
+        return try { RingtoneManager.getRingtone(this, Uri.parse(u))?.getTitle(this) ?: "Tono elegido" } catch (_: Exception) { "Tono elegido" }
+    }
+    private fun sonidos() {
+        val t = tarjeta(); titulo(t, "Sonido de las alarmas")
+        texto(t, "Uno para el día y otro para la noche. Suenan aunque el teléfono esté en silencio.", 14f, false, R.color.suave)
+        val cual = TextView(this).apply { textSize = 14f; setTextColor(getColor(R.color.ok)) }
+        lateinit var horas: Array<Button>
+        fun pintarCual() {
+            horas[0].text = "De noche desde las ${Datos.hm(d.nocheDesde)}"; horas[1].text = "Hasta las ${Datos.hm(d.nocheHasta)}"
+            cual.text = if (d.nocheDesde == d.nocheHasta) "Las dos horas son iguales: suena siempre el de día." else "Ahora vale el de ${if (d.esNoche()) "noche" else "día"}."
+        }
+        for (noche in listOf(false, true)) {
+            texto(t, if (noche) "NOCHE" else "DÍA", 18f, true).setPadding(0, dp(14), 0, 0)
+            nomTono[noche] = boton(t, "", false) {
+                tonoDe = noche
+                try {
+                    @Suppress("DEPRECATION") startActivityForResult(Intent(RingtoneManager.ACTION_RINGTONE_PICKER).putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, if (noche) "Sonido de noche" else "Sonido de día").putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false).putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, Settings.System.DEFAULT_ALARM_ALERT_URI)
+                        .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, if (tono(noche).isEmpty()) Settings.System.DEFAULT_ALARM_ALERT_URI else Uri.parse(tono(noche))), 7)
+                } catch (_: Exception) { cual.text = "Este teléfono no tiene para elegir tonos." }
+            }
+            val min = if (noche) Datos.NOCHE_MIN else Datos.DIA_MIN
+            val lb = texto(t, "", 15f, false)
+            fun vol() = if (noche) d.volumenNoche else d.volumenDia
+            fun pintar() { nomTono[noche]!!.text = "♪  " + nombreTono(noche); lb.text = "Volumen: ${vol()} %" }
+            t.addView(SeekBar(this).apply { max = 100 - min; progress = vol() - min; contentDescription = "Volumen de " + if (noche) "noche" else "día"
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(s: SeekBar, v: Int, u: Boolean) { if (u) { if (noche) d.volumenNoche = min + v else d.volumenDia = min + v; pintar() } }
+                    override fun onStartTrackingTouch(s: SeekBar) {}
+                    override fun onStopTrackingTouch(s: SeekBar) { d.anotar("Volumen de ${if (noche) "noche" else "día"}: ${vol()} %") } }) }, LinearLayout.LayoutParams(-1, dp(48)))
+            boton(t, if (noche) "Probar el de noche" else "Probar el de día", false) { GuardianService.arrancar(this, GuardianService.PRUEBA, noche) }
+            pintar()
+        }
+        fun hora(desde: Boolean): Button = boton(t, "", false) {
+            val v = if (desde) d.nocheDesde else d.nocheHasta
+            TimePickerDialog(this, { _, h, mi -> if (desde) d.nocheDesde = h * 60 + mi else d.nocheHasta = h * 60 + mi; d.anotar("Noche: de ${Datos.hm(d.nocheDesde)} a ${Datos.hm(d.nocheHasta)}"); pintarCual() }, v / 60, v % 60, true).show()
+        }
+        texto(t, "HORARIO", 18f, true).setPadding(0, dp(14), 0, 0)
+        horas = arrayOf(hora(true), hora(false))
+        t.addView(cual); pintarCual()
+    }
+    @Deprecated("Deprecated in Java") override fun onActivityResult(c: Int, r: Int, i: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(c, r, i)
+        if (c != 7 || r != RESULT_OK) return
+        @Suppress("DEPRECATION") val u: Uri? = i?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        val v = if (u == null || u == Settings.System.DEFAULT_ALARM_ALERT_URI) "" else u.toString()
+        if (tonoDe) d.tonoNoche = v else d.tonoDia = v
+        nomTono[tonoDe]?.text = "♪  " + nombreTono(tonoDe); d.anotar("Tono de ${if (tonoDe) "noche" else "día"}: ${nombreTono(tonoDe)}")
+    }
+
     private fun alarmas() {
         val t = tarjeta(); titulo(t, "Alarmas de este celular")
         texto(t, "Son propias del guardián: no cambian las de MIDOSIS. Elegí los mismos valores.", 14f, false, R.color.suave)
@@ -173,11 +233,7 @@ class MainActivity : Activity() {
         llave("Bajando rápido ↓", "Flecha para abajo", { it.bajando }, { p, v -> p.copy(bajando = v) })
         llave("Subiendo rápido ↑", "Flecha para arriba", { it.subiendo }, { p, v -> p.copy(subiendo = v) })
         numero("Sin datos", "Minutos sin lecturas. Si lo último fue una baja, avisa a los 15", 15, 120, true, { it.sinDatos }, { p, v -> p.copy(sinDatos = v) }, 30)
-        texto(t, "Volumen de las alarmas", 17f, true)
-        t.addView(SeekBar(this).apply { max = 70; progress = d.volumen - 30; contentDescription = "Volumen de las alarmas"
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar, v: Int, u: Boolean) { if (u) d.volumen = 30 + v }; override fun onStartTrackingTouch(s: SeekBar) {}; override fun onStopTrackingTouch(s: SeekBar) { ok("Volumen: ${d.volumen} %") } }) }, LinearLayout.LayoutParams(-1, dp(48)))
         t.addView(m)
-        boton(t, "Probar ahora", false) { GuardianService.arrancar(this, GuardianService.PRUEBA) }
         boton(t, "Probar bloqueado: suena en 15 segundos", false) {
             ok("Bloqueá el teléfono ahora.")
             val w = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "midosis:prueba"); w.acquire(20_000)

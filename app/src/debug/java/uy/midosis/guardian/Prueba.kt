@@ -14,6 +14,8 @@ class Prueba : BroadcastReceiver() {
         val d = Datos.de(c)
         i.getStringExtra("url")?.let { d.url = it }; i.getStringExtra("clave")?.let { d.clave = it }
         if (i.hasExtra("sinDatos")) d.prefs = d.prefs.copy(sinDatos = i.getIntExtra("sinDatos", 30))
+        if (i.hasExtra("desde")) { d.nocheDesde = i.getIntExtra("desde", 0); d.nocheHasta = i.getIntExtra("hasta", 0) }
+        i.getStringExtra("tonoDia")?.let { d.tonoDia = it }
         if (i.getBooleanExtra("olvidar", false)) { d.lectura = null; d.guardarAvisado(HashMap()) }
         if (i.getBooleanExtra("atender", false)) Alarma.atender(c)
     }

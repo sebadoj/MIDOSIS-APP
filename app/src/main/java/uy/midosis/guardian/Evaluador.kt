@@ -64,6 +64,9 @@ object Evaluador {
         return when { m < 1 -> "recién"; m < 60 -> "hace $m min"; m < 48 * 60 -> "hace ${m / 60} h" + (if (m % 60 > 0) " ${m % 60} min" else ""); else -> "hace ${m / 1440} días" }
     }
 
+    /** ¿Es de noche? Desde y hasta en minutos del día; puede cruzar la medianoche. Iguales = siempre de día. */
+    fun esNoche(min: Int, desde: Int, hasta: Int) = if (desde <= hasta) min in desde until hasta else min >= desde || min < hasta
+
     /** Si nadie atendió una baja, vuelve a sonar a los 3 minutos (y no a los 15). */
     fun reintentarBaja(e: MutableMap<String, Long>, ahora: Long) { e["baja"] = ahora - (11.5 * MIN).toLong() }
 }
