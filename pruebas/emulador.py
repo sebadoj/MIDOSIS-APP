@@ -78,7 +78,7 @@ if not CORTA:
     sh('input keyevent 224'); sh('locksettings clear --old 1234; wm dismiss-keyguard'); time.sleep(2); abrir(); foto('10-vieja'); sh('locksettings set-pin 1234'); sh('input keyevent 3'); ok('sin alarma todavía', 'ALARMA sinDatos' not in bit())
     cfg('--ez olvidar true'); apagar(); poner(v=120, edad=31); ok('a los 31 min suena', espera(lambda: 'ALARMA sinDatos' in bit(), 100)); time.sleep(3); foto('11-sin-datos'); cfg('--ez atender true')
     sh('input keyevent 3'); poner(v=64, edad=16); n = bit().count('ALARMA sinDatos'); cfg('--ez olvidar true'); apagar(); ok('baja y 16 min sin datos: suena', espera(lambda: bit().count('ALARMA sinDatos') > n, 100)); cfg('--ez atender true')
-    poner(v=118, tr='estable', modo='caida'); cfg('--ez olvidar true'); ok('sin conexión: lo dice y no inventa', espera(lambda: 'Sin lecturas' in notif(), 100), notif()); poner(v=118, modo='bien')
+    poner(v=118, tr='estable', modo='caida'); cfg('--ez olvidar true'); ok('sin conexión: lo dice y no inventa', espera(lambda: '500' in notif() and '118' not in notif() and ('Sin lecturas' in notif() or 'SIN DATOS' in notif()), 100), notif()); poner(v=118, modo='bien')
 
     print('--- reinicio, sin desbloquear'); espera(lambda: '118' in notif(), 100); adb('reboot'); time.sleep(15); adb('wait-for-device'); arranco(); adb('root'); time.sleep(4); adb('wait-for-device')
     e = espera(lambda: '118' in notif(), 200); ok('arranca antes de poner el PIN', e, f'{e} s'); ok('lo hizo sin desbloquear', 'sin desbloquear' in bit())
@@ -91,7 +91,7 @@ ah = int(sh("date +%H").strip()) * 60
 for nom, de, ha, pc in (('día', (ah + 180) % 1440, (ah + 240) % 1440, 50), ('noche', (ah - 60) % 1440, (ah + 120) % 1440, 80)):
     cfg(f'--ei desde {de} --ei hasta {ha} --ez olvidar true'); apagar(); poner(v=61, tr='baja45'); espera(lambda: bit().split('\n')[0].startswith('2') and 'ALARMA baja 61' in bit().split('\n')[0], 100); time.sleep(2)
     ok(f'de {nom}: usa su sonido, al {pc} %', f'sonido de {nom}' in bit().split('\n')[0] and volumen() == esp(pc) and sonando(), f'{volumen()} de {mx}, {bit().split(chr(10))[0]}'); cfg('--ez atender true'); ok('y después vuelve el volumen', espera(lambda: volumen() == v0, 6, 1), volumen())
-cfg('--es tonoDia content://no/existe --ez olvidar true --ei desde 0 --ei hasta 0'); apagar(); espera(lambda: 'ALARMA baja 61' in bit().split('\n')[1], 100); ok('si el tono elegido no está, suena el del teléfono', sonando() and 'No se pudo abrir el tono' in bit(), bit().split('\n')[0]); cfg('--ez atender true')
+cfg('--es tonoDia content://no/existe --ez olvidar true --ei desde 0 --ei hasta 0'); apagar(); espera(lambda: 'No se pudo abrir el tono' in bit(), 130); time.sleep(2); ok('si el tono elegido no está, suena el del teléfono', sonando() and 'No se pudo abrir el tono' in bit().split('\n')[0] and 'ALARMA baja 61' in bit().split('\n')[1], bit().split('\n')[:2]); cfg('--ez atender true')
 cfg("--es tonoDia '' --ez olvidar true"); poner(v=120, tr='estable'); sh('input keyevent 224; wm dismiss-keyguard'); abrir()
 for i in range(4): sh('input swipe 500 1900 500 600 400'); time.sleep(1); foto(f'18-sonido-{i}')
 ok('abre para elegir el tono', tocar('♪')); time.sleep(3); foto('19-elegir-tono'); sh('input keyevent 4'); time.sleep(1); ok('prueba el de noche desde la pantalla', tocar('Probar el de noche') or (sh('input swipe 500 1500 500 900 300') or tocar('Probar el de noche'))); time.sleep(3); ok('suena', sonando() and 'sonido de noche' in bit().split('\n')[0], bit().split('\n')[0]); cfg('--ez atender true'); sh('input keyevent 3')
