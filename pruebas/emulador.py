@@ -81,20 +81,6 @@ sh(f'am start -n {P}/.WidgetPrueba'); time.sleep(2); foto('06-widget'); sh('inpu
 sh('cmd statusbar expand-notifications'); time.sleep(2); foto('07-notificaciones'); sh('cmd statusbar collapse')
 sh('locksettings set-pin 1234'); v0 = volumen()
 
-if len(sys.argv) > 4 and sys.argv[4] == 'diag':
-    def caso(n):
-        cfg('--ez atender true'); sh('input keyevent 223'); time.sleep(5); adb('logcat', '-c'); cfg('--es crono hipo15 --ei seg 5'); time.sleep(11)
-        print(f'## {n}: arriba={arriba()} prendida={prendida()} sonando={sonando()}', flush=True); d = sh('dumpsys notification --noredact')
-        for x in re.split(r'(?=NotificationRecord\()', d):
-            if f'pkg={P} ' in x[:200]: print('   ', re.sub(r'\s+', ' ', x[:260])); print('      ', re.findall(r'(?:fullscreenIntent|fullScreenIntent|groupKey|flags|mIsInterruptive|sortKey|overrideGroupKey|mAllowBubble)=[^\n]*', x)[:9])
-        print('\n'.join('    ' + l[:260] for l in adb('logcat', '-d').stdout.split('\n') if re.search(r'Interrupt|FullScreen|full.?screen|FSI|BAL|AlarmaActivity|Background activity', l))[:5000]); foto('d-' + n)
-    desbloquear(); sh('input keyevent 3'); sh('locksettings set-pin 1234'); adb('root'); time.sleep(4); adb('wait-for-device')
-    cfg('--es rol familia'); time.sleep(70); n = 0
-    for modo in (1, 2, 3, 4, 0):
-        cfg(f'--ei modo {modo} --ez atender true'); sh('cmd notification cancel_all; service call notification 1'); n += 1
-        for k in range(2): registrar(registro=dict(id=f'md-{modo}{k}', tipo='hipo' if k else 'lectura', momento=f'Lectura{modo}', detalle=f'Ingesta{modo}' if k else '', hora='10:00', glicemia=120))
-        espera(lambda: f'Lectura{modo}' in notif(), 90); caso(f'modo{modo}'); caso(f'modo{modo}-bis'); cfg('--ez atender true')
-    sys.exit(0)
 if not CORTA:
     print('--- teléfono bloqueado'); apagar(); ok('pantalla apagada', not prendida())
     t = time.time(); poner(v=62, tr='baja45'); e = espera(lambda: 'ALARMA baja 62' in bit(), 100); ok('la baja llega bloqueado, en menos de 75 s', 0 < e < 75, f'{e} s')
@@ -158,6 +144,8 @@ hh = time.strftime('%H:%M'); id1 = 'md-' + format(0, 'x') + 'prueba1'; poner(fin
 registrar(registro=reg); e = espera(lambda: 'HIPO · Primera ingesta' in notif(), 90); ok('a la familia le llega el aviso de la HIPO', e, f'{e} s · {notif()}'); ok('y queda puesta la alarma para volver a medir', 'Cuenta famhipo para las' in bit() and 'CRONO.famhipo' in sh('dumpsys alarm'))
 pid = sh(f'pidof {P}').strip(); adb('root'); time.sleep(4); adb('wait-for-device'); adb('reverse', 'tcp:8099', 'tcp:8099'); sh(f'kill -9 {pid}'); e = espera(lambda: 'ALARMA famhipo' in bit(), 200); ok('suena a su hora, bloqueado y con la app cerrada', e, f'{e} s'); time.sleep(3); ok('pantalla completa y sonido', arriba() and sonando() and prendida()); foto('22-hipo15')
 ok('toca apagar', tocar('Entendido')); ok('se calla', espera(lambda: not sonando(), 8, 1)); time.sleep(2)
+registrar(registro=dict(reg, id='md-l', tipo='lectura', momento='Lectura capilar', detalle='')); espera(lambda: 'Lectura capilar' in notif(), 90); cfg('--ez olvidar true'); apagar(); poner(v=61, tr='baja45'); n = bit().count('ALARMA baja 61'); espera(lambda: bit().count('ALARMA baja 61') > n, 100); time.sleep(4)
+ok('con otros avisos en la bandeja, la baja igual abre la pantalla', arriba() and prendida() and sonando()); cfg('--ez atender true'); poner(v=112, tr='estable'); ok('y al atenderla se va todo', espera(lambda: not arriba() and not sonando() and 'BAJA' not in notif(), 8, 1), notif())
 poner(fin=600); apagar(); registrar(registro=dict(reg, id=id1 + 'b', detalle='Segunda ingesta')); ok('la segunda ingesta vuelve a poner la cuenta', espera(lambda: bit().count('Cuenta famhipo para las') == 2, 90)); registrar(accion='editar', id=id1 + 'b'); ok('si se anula, se saca', espera(lambda: 'Cuenta famhipo cancelada' in bit(), 90))
 cfg('--es crono hipo15 --ei seg 10'); cfg('--es crono comer --ei seg 13'); espera(lambda: 'ya sonaba hipo15' in bit(), 40, 1); ok('dos a la vez: manda la HIPO y la otra espera', 'ya sonaba hipo15' in bit() and not re.search('ALARMA comer · sonido', bit()), bit().split('\n')[:3]); cfg('--ez atender true'); ok('y suena al minuto', espera(lambda: re.search('ALARMA comer · sonido', bit()), 90)); time.sleep(2); foto('23-comer')
 if not CORTA: ok('sin atender, vuelve a los 3 minutos', espera(lambda: len(re.findall('ALARMA comer · sonido', bit())) >= 2, 290))

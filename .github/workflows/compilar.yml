@@ -48,7 +48,7 @@ jobs:
           profile: pixel_6
           ram-size: 4096M
           disable-animations: true
-          script: bash -c "set -o pipefail; mkdir -p r; python3 pruebas/emulador.py r s/app-debug.apk s/final.apk ${{ contains(github.event.head_commit.message, '[diag]') && 'diag' || contains(github.event.head_commit.message, '[corta]') && 'corta' || 'larga' }} 2>&1 | tee r/resultado.txt"
+          script: bash -c "set -o pipefail; mkdir -p r; python3 pruebas/emulador.py r s/app-debug.apk s/final.apk ${{ contains(github.event.head_commit.message, '[corta]') && 'corta' || 'larga' }} 2>&1 | tee r/resultado.txt"
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "emulador-${{ matrix.api }}", path: r }

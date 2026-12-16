@@ -52,7 +52,7 @@ object Alarma {
             val n = noche ?: Datos.de(c).esNoche()
             Datos.de(c).anotar("ALARMA $k ${if (k in Cronos.CLAVES) "" else "${Evaluador.valor(l)} (lectura de las ${Datos.hora(l.t)}) "}· sonido de ${if (n) "noche" else "día"}")
             Avisos.nm(c).cancel(Avisos.ALARMA) // para que vuelva a abrir la pantalla completa
-            if (Avisos.modo == 1) AlarmaService.mostrar(c) else Avisos.nm(c).notify(Avisos.ALARMA, Avisos.alarma(c, k, l, true))
+            Avisos.nm(c).cancel(Avisos.PASADA); AlarmaService.mostrar(c)
             sonido(c, n); vibrar(c, k)
             fin = Runnable { vencida(c) }.also { mano.postDelayed(it, seg * 1000) }
             avisar()
@@ -69,20 +69,20 @@ object Alarma {
                 d.anotar("ALARMA ${a.k} atendida a los ${(System.currentTimeMillis() - a.desde) / 1000} s")
                 if (a.k == "baja") d.guardarAvisado(d.avisado().also { it["baja"] = d.ahora() })
             }
-            callar(c); activa = null
-            Avisos.nm(c).cancel(Avisos.ALARMA)
+            callar(c); activa = null; AlarmaService.sacar()
+            Avisos.nm(c).cancel(Avisos.ALARMA); Avisos.nm(c).cancel(Avisos.PASADA)
             avisar()
         }
     }
 
     private fun vencida(c: Context) {
         val a = activa ?: return
-        callar(c); activa = null
+        callar(c); activa = null; AlarmaService.sacar(); Avisos.nm(c).cancel(Avisos.ALARMA)
         val d = Datos.de(c)
         d.anotar("ALARMA ${a.k} sin atender")
         if (a.k in Cronos.CLAVES) Cronos.otraVez(c, a.k, 3, true)
         if (a.k == "baja") d.guardarAvisado(d.avisado().also { Evaluador.reintentarBaja(it, d.ahora()) })
-        Avisos.nm(c).notify(Avisos.ALARMA, Avisos.alarma(c, a.k, a.l, false)) // queda el aviso, sin sonido
+        Avisos.nm(c).notify(Avisos.PASADA, Avisos.alarma(c, a.k, a.l, false)) // queda el aviso, sin sonido
         avisar()
     }
 
@@ -124,7 +124,6 @@ object Alarma {
         c.getSystemService(Vibrator::class.java)?.cancel()
         if (volumenAntes >= 0) { try { c.getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, volumenAntes, 0) } catch (_: Exception) {}; volumenAntes = -1 }
         despierto?.let { if (it.isHeld) it.release() }; despierto = null
-        AlarmaService.sacar(c)
     }
 }
 
