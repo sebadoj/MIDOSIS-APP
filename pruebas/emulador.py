@@ -32,7 +32,15 @@ def tocar(t):
     sh('uiautomator dump /sdcard/u.xml'); x = sh('cat /sdcard/u.xml'); m = re.search(r'text="' + re.escape(t) + r'[^"]*"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
     if not m: return False
     a, b, c, d = map(int, m.groups()); sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); return True
-def abrir(): sh(f'am start -W -n {P}/.AjustesActivity'); time.sleep(3)
+def abrir(): sh(f'am start -W -f 0x14000000 -n {P}/.AjustesActivity'); time.sleep(3)
+def bloqueado(): return bool(re.search(r'mCurrentFocus=.*(NotificationShade|Keyguard|Bouncer)', sh('dumpsys window')))
+def desbloquear():
+    for _ in range(4):
+        sh('input keyevent 224'); time.sleep(1); sh('wm dismiss-keyguard'); time.sleep(2)
+        if not bloqueado(): break
+        sh('input text 1234; input keyevent 66'); time.sleep(3)
+        if not bloqueado(): break
+    sh('locksettings clear --old 1234'); time.sleep(1); return not bloqueado()
 def midosis(): sh(f'am start -W -n {P}/.MainActivity'); time.sleep(3)
 def resumida(): return ''.join(re.findall(r'(?:topResumedActivity|mResumedActivity|ResumedActivity:).*', sh('dumpsys activity activities')))
 def js(e, t=20):
@@ -73,6 +81,18 @@ sh(f'am start -n {P}/.WidgetPrueba'); time.sleep(2); foto('06-widget'); sh('inpu
 sh('cmd statusbar expand-notifications'); time.sleep(2); foto('07-notificaciones'); sh('cmd statusbar collapse')
 sh('locksettings set-pin 1234'); v0 = volumen()
 
+if len(sys.argv) > 4 and sys.argv[4] == 'diag':
+    def caso(n):
+        cfg('--ez atender true'); sh('input keyevent 223'); time.sleep(5); adb('logcat', '-c'); cfg('--es crono hipo15 --ei seg 5'); time.sleep(11)
+        print(f'## {n}: arriba={arriba()} prendida={prendida()} sonando={sonando()}', flush=True); d = sh('dumpsys notification --noredact')
+        for x in re.split(r'(?=NotificationRecord\()', d):
+            if f'pkg={P} ' in x[:200]: print('   ', re.sub(r'\s+', ' ', x[:260])); print('      ', re.findall(r'(?:fullscreenIntent|fullScreenIntent|groupKey|flags|mIsInterruptive|sortKey|overrideGroupKey|mAllowBubble)=[^\n]*', x)[:9])
+        print('\n'.join('    ' + l[:260] for l in adb('logcat', '-d').stdout.split('\n') if re.search(r'Interrupt|FullScreen|full.?screen|FSI|BAL|AlarmaActivity|Background activity', l))[:5000]); foto('d-' + n)
+    desbloquear(); sh('input keyevent 3'); sh('locksettings set-pin 1234'); adb('root'); time.sleep(4); adb('wait-for-device')
+    caso('limpio'); caso('limpio2')
+    cfg('--es rol familia'); time.sleep(70); registrar(registro=dict(id='md-x', tipo='lectura', momento='Lectura capilar', detalle='', hora='10:00', glicemia=120)); espera(lambda: 'Lectura capilar' in notif(), 90); caso('con-un-registro')
+    registrar(registro=dict(id='md-y', tipo='hipo', momento='Hipoglicemia', detalle='Primera ingesta', hora='10:00', glicemia=62)); espera(lambda: 'Primera ingesta' in notif(), 90); caso('con-hipo'); caso('con-hipo2')
+    sh(f"kill -9 {sh(f'pidof {P}').strip()}"); time.sleep(70); caso('tras-matarla'); caso('tras-matarla2'); sys.exit(0)
 if not CORTA:
     print('--- teléfono bloqueado'); apagar(); ok('pantalla apagada', not prendida())
     t = time.time(); poner(v=62, tr='baja45'); e = espera(lambda: 'ALARMA baja 62' in bit(), 100); ok('la baja llega bloqueado, en menos de 75 s', 0 < e < 75, f'{e} s')
@@ -107,22 +127,22 @@ if not CORTA:
     cfg('--ez olvidar true'); apagar(); poner(v=60, tr='baja'); e = espera(lambda: 'ALARMA baja 60' in bit(), 120); ok('la baja suena sin desbloquear', e, f'{e} s'); time.sleep(4); ok('suena y se ve', sonando() and arriba()); foto('12-reinicio'); cfg('--ez atender true')
     sh('input keyevent 82'); time.sleep(1); sh('input text 1234; input keyevent 66'); ok('desbloqueado sigue', espera(lambda: re.search('prendido$', bit(), re.M), 90)); ok('sin errores en los ciclos', 'Error en el ciclo' not in bit()); sh('locksettings clear --old 1234')
     poner(v=130, tr='estable'); cfg('--ez olvidar true'); apagar(); espera(lambda: '130' in notif(), 100); poner(v=265, tr='sube'); ok('la alta suena', espera(lambda: 'ALARMA alta 265' in bit(), 100)); time.sleep(3); foto('13-alta'); ok('toca Entendido', tocar('Entendido')); ok('se calla', espera(lambda: not sonando(), 8, 1))
-print('--- sonido de día y de noche'); sh('input keyevent 224; locksettings clear --old 1234'); sh('input keyevent 224; wm dismiss-keyguard'); cfg('--ez olvidar true')
+print('--- sonido de día y de noche'); desbloquear(); cfg('--ez olvidar true')
 mx = int(re.search(r'STREAM_ALARM:.*?Max: (\d+)', sh('dumpsys audio'), re.S).group(1)); esp = lambda p: str(max(1, int(mx * p / 100 + .5)))
 ah = int(sh("date +%H").strip()) * 60
 for nom, de, ha, pc in (('día', (ah + 180) % 1440, (ah + 240) % 1440, 50), ('noche', (ah - 60) % 1440, (ah + 120) % 1440, 80)):
     cfg(f'--ei desde {de} --ei hasta {ha} --ez olvidar true'); apagar(); poner(v=61, tr='baja45'); espera(lambda: bit().split('\n')[0].startswith('2') and 'ALARMA baja 61' in bit().split('\n')[0], 100); time.sleep(2)
     ok(f'de {nom}: usa su sonido, al {pc} %', f'sonido de {nom}' in bit().split('\n')[0] and volumen() == esp(pc) and sonando(), f'{volumen()} de {mx}, {bit().split(chr(10))[0]}'); cfg('--ez atender true'); ok('y después vuelve el volumen', espera(lambda: volumen() == v0, 6, 1), volumen())
 cfg('--es tonoDia content://no/existe --ez olvidar true --ei desde 0 --ei hasta 0'); apagar(); espera(lambda: 'No se pudo abrir el tono' in bit(), 130); time.sleep(2); ok('si el tono elegido no está, suena el del teléfono', sonando() and 'No se pudo abrir el tono' in bit().split('\n')[0] and 'ALARMA baja 61' in bit().split('\n')[1], bit().split('\n')[:2]); cfg('--ez atender true')
-cfg("--es tonoDia '' --ez olvidar true"); poner(v=120, tr='estable'); sh('input keyevent 224; wm dismiss-keyguard'); abrir()
+cfg("--es tonoDia '' --ez olvidar true"); poner(v=120, tr='estable'); desbloquear(); abrir()
 for i in range(4): sh('input swipe 500 1900 500 600 400'); time.sleep(1); foto(f'18-sonido-{i}')
 ok('abre para elegir el tono', tocar('♪')); time.sleep(3); foto('19-elegir-tono'); sh('input keyevent 4'); time.sleep(1); ok('prueba el de noche desde la pantalla', tocar('Probar el de noche') or (sh('input swipe 500 1500 500 900 300') or tocar('Probar el de noche'))); time.sleep(3); ok('suena', sonando() and 'sonido de noche' in bit().split('\n')[0], bit().split('\n')[0]); cfg('--ez atender true'); sh('input keyevent 3')
-print('--- con el teléfono en uso'); sh('input keyevent 224; wm dismiss-keyguard'); abrir(); sh('input keyevent 3'); poner(v=63, tr='baja45'); ok('la baja suena en uso', espera(lambda: 'ALARMA baja 63' in bit(), 100, 1)); time.sleep(1); foto('14-en-uso'); ok('se oye', sonando())
+print('--- con el teléfono en uso'); desbloquear(); abrir(); sh('input keyevent 3'); poner(v=63, tr='baja45'); ok('la baja suena en uso', espera(lambda: 'ALARMA baja 63' in bit(), 100, 1)); time.sleep(1); foto('14-en-uso'); ok('se oye', sonando())
 # El contador de la notificación no deja usar uiautomator acá: se toca por posición (pantalla de 1080 x 2400)
 sh('cmd statusbar expand-notifications'); time.sleep(2); foto('15-en-uso-panel'); sh('input tap 350 833'); ok('el botón del aviso la calla', espera(lambda: not sonando(), 8, 1)); ok('queda anotada como atendida', 'atendida' in bit().split('\n')[0], bit().split('\n')[0]); sh('cmd statusbar collapse')
 sh('locksettings set-pin 1234'); cfg('--ez olvidar true'); apagar(); poner(v=59, tr='baja'); espera(lambda: 'ALARMA baja 59' in bit(), 100); time.sleep(3); ok('toca Abrir MIDOSIS bloqueado', tocar('Abrir MIDOSIS')); ok('se calla enseguida', espera(lambda: not sonando(), 5, 1)); time.sleep(2); foto('16-pide-pin')
 sh('input text 1234; input keyevent 66'); time.sleep(12); foto('17-midosis'); ok('abre MIDOSIS en la app', 'MainActivity' in resumida(), resumida()[:120]); sh('locksettings clear --old 1234')
-print('--- MIDOSIS completa'); sh('input keyevent 224; wm dismiss-keyguard'); adb('reverse', 'tcp:8099', 'tcp:8099'); cfg('--ez atender true --ez olvidar true'); poner(v=112, tr='estable'); midosis()
+print('--- MIDOSIS completa'); ok('desbloqueado', desbloquear()); adb('reverse', 'tcp:8099', 'tcp:8099'); cfg('--ez atender true --ez olvidar true'); poner(v=112, tr='estable'); midosis()
 def conectar(quien, clave, espera_rol):
     if not jsi(ve('ov-mudar')): clic('tab-sistema'); clic('nat-quien')
     time.sleep(1); jsi(f"document.querySelector('#mu-quien [data-v=\"{quien}\"]').click()"); jsi("document.getElementById('mu-url').value='http://localhost:8099/exec'"); jsi(f"document.getElementById('mu-key').value='{clave}'"); foto('20-quien'); clic('mu-ok')
@@ -137,13 +157,13 @@ registrar(registro=reg); e = espera(lambda: 'HIPO · Primera ingesta' in notif()
 pid = sh(f'pidof {P}').strip(); adb('root'); time.sleep(4); adb('wait-for-device'); adb('reverse', 'tcp:8099', 'tcp:8099'); sh(f'kill -9 {pid}'); e = espera(lambda: 'ALARMA famhipo' in bit(), 200); ok('suena a su hora, bloqueado y con la app cerrada', e, f'{e} s'); time.sleep(3); ok('pantalla completa y sonido', arriba() and sonando() and prendida()); foto('22-hipo15')
 ok('toca apagar', tocar('Entendido')); ok('se calla', espera(lambda: not sonando(), 8, 1)); time.sleep(2)
 poner(fin=600); apagar(); registrar(registro=dict(reg, id=id1 + 'b', detalle='Segunda ingesta')); ok('la segunda ingesta vuelve a poner la cuenta', espera(lambda: bit().count('Cuenta famhipo para las') == 2, 90)); registrar(accion='editar', id=id1 + 'b'); ok('si se anula, se saca', espera(lambda: 'Cuenta famhipo cancelada' in bit(), 90))
-cfg('--es crono comer --ei seg 12'); time.sleep(2); cfg('--es crono hipo15 --ei seg 10'); espera(lambda: 'ALARMA hipo15' in bit(), 40, 1); time.sleep(4); ok('dos a la vez: manda la HIPO y la otra espera', 'ya sonaba hipo15' in bit(), bit().split('\n')[:3]); cfg('--ez atender true'); ok('y suena al minuto', espera(lambda: re.search('ALARMA comer · sonido', bit()), 90)); time.sleep(2); foto('23-comer')
+cfg('--es crono hipo15 --ei seg 10'); cfg('--es crono comer --ei seg 13'); espera(lambda: 'ya sonaba hipo15' in bit(), 40, 1); ok('dos a la vez: manda la HIPO y la otra espera', 'ya sonaba hipo15' in bit() and not re.search('ALARMA comer · sonido', bit()), bit().split('\n')[:3]); cfg('--ez atender true'); ok('y suena al minuto', espera(lambda: re.search('ALARMA comer · sonido', bit()), 90)); time.sleep(2); foto('23-comer')
 if not CORTA: ok('sin atender, vuelve a los 3 minutos', espera(lambda: len(re.findall('ALARMA comer · sonido', bit())) >= 2, 290))
-tocar('Entendido'); cfg('--ez atender true'); sh('input keyevent 224; locksettings clear --old 1234'); sh('wm dismiss-keyguard')
+tocar('Entendido'); cfg('--ez atender true'); desbloquear()
 if not CORTA:
     cfg('--es crono grasa --ei seg 150'); sh('locksettings set-pin 1234'); adb('reboot'); time.sleep(15); adb('wait-for-device'); arranco(); adb('root'); time.sleep(4); adb('wait-for-device'); adb('reverse', 'tcp:8099', 'tcp:8099')
-    ok('una cuenta puesta sobrevive al reinicio, sin desbloquear', espera(lambda: 'ALARMA grasa' in bit(), 240)); time.sleep(3); ok('se oye', sonando()); foto('24-grasa-reinicio'); cfg('--ez atender true'); sh('input keyevent 82'); time.sleep(1); sh('input text 1234; input keyevent 66'); time.sleep(10); sh('locksettings clear --old 1234')
-print('--- el celular principal'); midosis(); espera(lambda: js('!!window.__midosisNativo'), 60); time.sleep(2); ok('cambia a principal', conectar('Juane', 'pruebaP', 'principal'), jsi("document.getElementById('mu-msg').textContent")); time.sleep(2)
+    ok('una cuenta puesta sobrevive al reinicio, sin desbloquear', espera(lambda: 'ALARMA grasa' in bit(), 240)); time.sleep(3); ok('se oye', sonando()); foto('24-grasa-reinicio'); cfg('--ez atender true'); sh('input keyevent 82'); time.sleep(1); time.sleep(2); desbloquear()
+print('--- el celular principal'); ok('desbloqueado', desbloquear()); midosis(); espera(lambda: js('!!window.__midosisNativo'), 60); time.sleep(2); ok('cambia a principal', conectar('Juane', 'pruebaP', 'principal'), jsi("document.getElementById('mu-msg').textContent")); time.sleep(2)
 clic('bot-open'); time.sleep(3); foto('25-voz'); print('   micrófono:', jsi("document.getElementById('bot-st').textContent")); jsi("(()=>{document.getElementById('bot-mic').classList.contains('on')&&document.getElementById('bot-mic').click()})()"); time.sleep(4)
 jsi("(()=>{const e=document.getElementById('bot-in');e.disabled=false;e.value='fútbol fuerte una hora';e.dispatchEvent(new Event('input'));document.getElementById('bot-send').click()})()"); time.sleep(1); foto('26-deporte'); clic('bot-ok'); ok('DEPORTE por comando llega a la planilla', espera(lambda: any(x['tipo'] == 'deporte' and x['detalle'] == 'FÚTBOL · esfuerzo Fuerte · 60 min' for x in registros()), 15), registros()[-1:]); clic('colok-home')
 clic('tab-dosis'); clic('row-humor'); time.sleep(1); sh('input keyevent 4'); ok('Atrás vuelve al inicio', espera(lambda: js(ve('view-home')), 6, 1)); sh('input keyevent 4'); time.sleep(2); ok('y en el inicio deja MIDOSIS atrás', 'midosis' not in resumida(), resumida()[:120])
