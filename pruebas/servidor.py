@@ -2,6 +2,8 @@
 Claves: prueba (familia) y pruebaP (principal)"""
 import json, time, http.server, urllib.parse as u, math
 E = dict(v=112, tr='estable', edad=1, modo='bien', fijo=None, fin=900); CLAVES = {'prueba': 'familia', 'pruebaP': 'principal'}; PEDIDOS = []; REG = []; AVISOS = []
+ALIM = [dict(id='prueba-arroz', n='Arroz de prueba', t='g', b=100, c=28, g='Otros', f='prueba')]
+CONFIG = dict(ratio10=10, low=70, nph=dict(desayuno=7, dormir=5), bands=[{'from': 0, 'to': 179, 'units': 0}, {'from': 180, 'to': 999, 'units': 1}], version='25', at=1, por='')
 def aviso(t, **k): AVISOS.append(dict(t=max(t, AVISOS[-1]['t'] + 1 if AVISOS else 0), **k))
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -17,6 +19,7 @@ class H(http.server.BaseHTTPRequestHandler):
             REG.append(r); h = r.get('tipo') == 'hipo'
             if r.get('tipo') not in ('humor', 'deporte'):
                 aviso(a, titulo=('HIPO · ' if h else 'MIDOSIS · ') + str(r.get('detalle') if h else r.get('momento')) + ' ' + str(r.get('hora')), cuerpo='Glicemia %s' % r.get('glicemia'), tipo=r.get('tipo'), hipo=int(h), id=r.get('id'), **(dict(fin=a + E['fin'] * 1000, paso=r['detalle']) if h and 'ingesta' in r['detalle'] else {}))
+        if d.get('accion') == 'alimentos': ALIM.append('PISADA')  # nadie tiene que mandar alimentos al estrenar un celular
         if d.get('accion') == 'editar': aviso(a, titulo='MIDOSIS · Corrección', cuerpo='Por prueba: ANULADO', tipo='correccion', hipo=0, id=d.get('id'), cancela=1)
         self.listo(dict(ok=True, mails=0, avisos=0, rol=rol, version=25))
     def do_GET(self):
@@ -36,6 +39,8 @@ class H(http.server.BaseHTTPRequestHandler):
             s = [[t - i * 300000, max(45, min(260, round(E['v'] + 38 * math.sin(i / 7) + i * .4)))] for i in range(1, 72)][::-1]
             r = dict(ok=True, glu=1, version=25, ahora=a, activo=True, configurado=True, consulta=a, error=dict(t=a, msg='x') if E['modo'] == 'libre' else None,
                      ultima=dict(t=t, v=E['v'], tr=E['tr'], nota=''), lecturas=s + [[t, E['v']]], avisos=[x for x in AVISOS if x['t'] > int(q['avisos'])] if 'avisos' in q else [])
-        else: r = dict(ok=True, version=25, bot=False, registros=REG, config=None, alimentos=[], alimInvalidas=[], menus=[], fotos=[])
+        elif q.get('accion') == 'alimentos': r = dict(ok=True, alimentos=ALIM, invalidas=[])
+        elif q.get('accion') == 'menus': r = dict(ok=True, menus=[])
+        else: r = dict(ok=True, version=25, bot=False, registros=REG, config=CONFIG, alimentos=ALIM, alimInvalidas=[], menus=[], fotos=[])
         self.listo(r)
 http.server.ThreadingHTTPServer(('0.0.0.0', 8099), H).serve_forever()
