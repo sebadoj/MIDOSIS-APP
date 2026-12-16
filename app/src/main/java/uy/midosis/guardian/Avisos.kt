@@ -41,7 +41,8 @@ object Avisos {
     fun registro(c: Context, t: Long, titulo: String, cuerpo: String, hipo: Boolean) {
         nm(c).notify("registro", (t % 100_000).toInt() + 1000, Notification.Builder(c, if (hipo) CH_HIPO else CH_REGISTROS).setSmallIcon(R.drawable.ic_gota).setContentTitle(titulo).setContentText(cuerpo)
             .setStyle(Notification.BigTextStyle().bigText(cuerpo)).setColor(color(if (hipo) "baja" else "ok")).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setShowWhen(true).setWhen(t - Datos.de(c).desfase).setContentIntent(abrirApp(c)).build())
+            .setShowWhen(true).setWhen(t - Datos.de(c).desfase).setContentIntent(abrirApp(c)).apply { if (modo == 2) setGroup("registros") }.build())
+        if (modo == 2) nm(c).notify("registro", 999, Notification.Builder(c, CH_REGISTROS).setSmallIcon(R.drawable.ic_gota).setGroup("registros").setGroupSummary(true).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN).setAutoCancel(true).setContentIntent(abrirApp(c)).build())
     }
     fun midosis(c: Context, evento: String = ""): Intent = Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply { if (evento.isNotEmpty()) putExtra("evento", evento) }
 
@@ -83,12 +84,15 @@ object Avisos {
         return n.build()
     }
 
+    @Volatile var modo = 0
     fun alarma(c: Context, k: String, l: Lectura, sonando: Boolean): Notification {
         val (tit, txt) = textos(c, k, l)
         val n = Notification.Builder(c, CH_ALARMA).setSmallIcon(R.drawable.ic_gota).setContentTitle(tit).setContentText(txt).setStyle(Notification.BigTextStyle().bigText(txt))
             .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setColor(color(if (k == "baja" || k == "hipo15" || k == "famhipo") "baja" else if (k == "comer") "ok" else if (k == "sinDatos") "vieja" else "alta")).setColorized(true)
             .setContentIntent(pantallaAlarma(c)).setDeleteIntent(servicio(c, GuardianService.ATENDER, 13)).setOngoing(sonando).setOnlyAlertOnce(!sonando)
             .addAction(Notification.Action.Builder(null, if (k == "baja") "Silenciar 15 min" else "Entendido", servicio(c, GuardianService.ATENDER, 14)).build())
+        if (modo == 3) n.setGroup("alarma").setGroupSummary(true)
+        if (modo == 4) n.setGroup("alarma")
         if (sonando) n.setFullScreenIntent(pantallaAlarma(c), true)
         return n.build()
     }

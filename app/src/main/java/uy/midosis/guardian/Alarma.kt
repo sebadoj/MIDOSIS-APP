@@ -52,7 +52,7 @@ object Alarma {
             val n = noche ?: Datos.de(c).esNoche()
             Datos.de(c).anotar("ALARMA $k ${if (k in Cronos.CLAVES) "" else "${Evaluador.valor(l)} (lectura de las ${Datos.hora(l.t)}) "}· sonido de ${if (n) "noche" else "día"}")
             Avisos.nm(c).cancel(Avisos.ALARMA) // para que vuelva a abrir la pantalla completa
-            Avisos.nm(c).notify(Avisos.ALARMA, Avisos.alarma(c, k, l, true))
+            if (Avisos.modo == 1) AlarmaService.mostrar(c) else Avisos.nm(c).notify(Avisos.ALARMA, Avisos.alarma(c, k, l, true))
             sonido(c, n); vibrar(c, k)
             fin = Runnable { vencida(c) }.also { mano.postDelayed(it, seg * 1000) }
             avisar()
@@ -124,6 +124,7 @@ object Alarma {
         c.getSystemService(Vibrator::class.java)?.cancel()
         if (volumenAntes >= 0) { try { c.getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, volumenAntes, 0) } catch (_: Exception) {}; volumenAntes = -1 }
         despierto?.let { if (it.isHeld) it.release() }; despierto = null
+        AlarmaService.sacar(c)
     }
 }
 

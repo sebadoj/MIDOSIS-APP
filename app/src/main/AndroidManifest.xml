@@ -56,6 +56,10 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Muestra la glucosa del sensor y suena si esta baja, alta o sin datos" />
         </service>
 
+        <service android:name=".AlarmaService" android:directBootAware="true" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Alarma de glucosa o de una cuenta regresiva, mientras suena" />
+        </service>
+
         <receiver android:name=".Latido" android:directBootAware="true" android:exported="false" />
         <receiver android:name=".Crono" android:directBootAware="true" android:exported="false" />
         <provider android:name=".Fotos" android:authorities="uy.midosis.guardian.fotos" android:exported="false" android:grantUriPermissions="true" />

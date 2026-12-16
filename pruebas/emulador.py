@@ -89,10 +89,12 @@ if len(sys.argv) > 4 and sys.argv[4] == 'diag':
             if f'pkg={P} ' in x[:200]: print('   ', re.sub(r'\s+', ' ', x[:260])); print('      ', re.findall(r'(?:fullscreenIntent|fullScreenIntent|groupKey|flags|mIsInterruptive|sortKey|overrideGroupKey|mAllowBubble)=[^\n]*', x)[:9])
         print('\n'.join('    ' + l[:260] for l in adb('logcat', '-d').stdout.split('\n') if re.search(r'Interrupt|FullScreen|full.?screen|FSI|BAL|AlarmaActivity|Background activity', l))[:5000]); foto('d-' + n)
     desbloquear(); sh('input keyevent 3'); sh('locksettings set-pin 1234'); adb('root'); time.sleep(4); adb('wait-for-device')
-    caso('limpio'); caso('limpio2')
-    cfg('--es rol familia'); time.sleep(70); registrar(registro=dict(id='md-x', tipo='lectura', momento='Lectura capilar', detalle='', hora='10:00', glicemia=120)); espera(lambda: 'Lectura capilar' in notif(), 90); caso('con-un-registro')
-    registrar(registro=dict(id='md-y', tipo='hipo', momento='Hipoglicemia', detalle='Primera ingesta', hora='10:00', glicemia=62)); espera(lambda: 'Primera ingesta' in notif(), 90); caso('con-hipo'); caso('con-hipo2')
-    sh(f"kill -9 {sh(f'pidof {P}').strip()}"); time.sleep(70); caso('tras-matarla'); caso('tras-matarla2'); sys.exit(0)
+    cfg('--es rol familia'); time.sleep(70); n = 0
+    for modo in (1, 2, 3, 4, 0):
+        cfg(f'--ei modo {modo} --ez atender true'); sh('cmd notification cancel_all; service call notification 1'); n += 1
+        for k in range(2): registrar(registro=dict(id=f'md-{modo}{k}', tipo='hipo' if k else 'lectura', momento=f'Lectura{modo}', detalle=f'Ingesta{modo}' if k else '', hora='10:00', glicemia=120))
+        espera(lambda: f'Lectura{modo}' in notif(), 90); caso(f'modo{modo}'); caso(f'modo{modo}-bis'); cfg('--ez atender true')
+    sys.exit(0)
 if not CORTA:
     print('--- teléfono bloqueado'); apagar(); ok('pantalla apagada', not prendida())
     t = time.time(); poner(v=62, tr='baja45'); e = espera(lambda: 'ALARMA baja 62' in bit(), 100); ok('la baja llega bloqueado, en menos de 75 s', 0 < e < 75, f'{e} s')
