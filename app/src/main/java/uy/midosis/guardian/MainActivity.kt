@@ -45,6 +45,7 @@ class MainActivity : Activity() {
     private var pedida = false
     private var cambiando = false   // pasando a la copia: los avisos de la página anterior ya no cuentan
     private var evento: String? = null
+    private var eventoEn = 0L
     private var pideArchivo: ValueCallback<Array<Uri>>? = null
     private var foto: Pair<File, Uri>? = null
     private var pideVoz = false
@@ -68,7 +69,7 @@ class MainActivity : Activity() {
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); llegar(i) }
     private fun llegar(i: Intent?) { val k = i?.getStringExtra("evento") ?: return; i.removeExtra("evento"); evento = k; soltarEvento() }
-    private fun soltarEvento() { val k = evento ?: return; if (!lista) return; evento = null; js("__midosisNativo.evento(${JSONObject.quote(k)})") }
+    private fun soltarEvento() { val k = evento ?: return; if (!lista) return; evento = null; eventoEn = System.currentTimeMillis(); js("__midosisNativo.evento(${JSONObject.quote(k)})") }
 
     override fun onStart() { super.onStart(); visible = this; web.onResume(); Alarma.escuchar(escuchaAlarma) }
     override fun onResume() {
@@ -85,7 +86,9 @@ class MainActivity : Activity() {
     private fun alarma() {
         if (!lista) return
         val k = Alarma.activa?.k
-        if (k == sonaba) return
+        // Al volver, si ya no suena nada, se saca el cartel que haya quedado (menos el que se acaba de abrir desde la alarma)
+        if (k == null && System.currentTimeMillis() - eventoEn < 8_000) return
+        if (k != null && k == sonaba) return
         if (k != null && k != "prueba") js("__midosisNativo.evento(${JSONObject.quote(k)})") else if (k == null) js("__midosisNativo.callada()")
         sonaba = k
     }

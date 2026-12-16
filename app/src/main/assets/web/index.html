@@ -3674,7 +3674,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     if(!hipo || !hipo.end) return;
     $('ov-htimer').hidden = false; syncModal();
     var cb = $('ht-cancel'); cb.classList.remove('arm'); cb.textContent = 'Terminar hipoglicemia';
-    $('ht-hint').textContent = 'Dejá la app abierta: suena una alarma al terminar para volver a medir la glicemia.';
+    $('ht-hint').textContent = NAT ? 'Suena al terminar para volver a medir la glicemia, aunque cierres MIDOSIS o bloquees el teléfono.' : 'Dejá la app abierta: suena una alarma al terminar para volver a medir la glicemia.';
     updHipo();
   }
   function finishHipoTimer(){
@@ -6394,20 +6394,21 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     gluAlarma(orden.filter(function(k){ return l2.indexOf(k) >= 0; })[0], l, false);
   }
   function gluPintarOv(k, l){
+    var subio = k === 'baja' && l.nota !== 'LO' && l.v >= gluAl.baja; // subió con el cartel puesto
+    $('go-kick').textContent = subio ? 'YA NO ESTÁ BAJA' : GLU_TIT[k];
     var num = $('go-num'); num.innerHTML = '';
     if(k !== 'sinDatos'){ num.appendChild(document.createTextNode(l.nota || String(l.v))); num.insertAdjacentHTML('beforeend', trendSvg(l.tr, '')); }
     num.hidden = k === 'sinDatos';
     var cuando = 'Sensor, ' + hhmm(l.t) + ' · ' + gluMin(l) + '.';
     $('go-sub').textContent = k === 'sinDatos'
       ? 'La última lectura fue ' + (l.nota || l.v) + ' a las ' + hhmm(l.t) + ', ' + gluMin(l) + '. Hasta que vuelva, las alarmas de MIDOSIS no funcionan.' + (sync.rol === 'familia' ? '' : ' Revisá la app del sensor.')
-      : (k === 'baja' ? 'Menos de ' + gluAl.baja + ' mg/dL. ' : (k === 'alta' ? 'Más de ' + gluAl.alta + ' mg/dL. ' : '')) + cuando;
+      : (subio ? 'La alarma fue por una lectura de menos de ' + gluAl.baja + ' mg/dL. ' : k === 'baja' ? 'Menos de ' + gluAl.baja + ' mg/dL. ' : (k === 'alta' ? 'Más de ' + gluAl.alta + ' mg/dL. ' : '')) + cuando;
   }
   function gluAlarma(k, l, prueba){
     gluSonando = {k:k, prueba:prueba};
     var ov = $('ov-glu'), fam = sync.rol === 'familia', tratar = k === 'baja' && !fam && !prueba;
     ov.dataset.k = k;
-    $('go-kick').textContent = (prueba ? 'PRUEBA · ' : '') + GLU_TIT[k];
-    gluPintarOv(k, l);
+    gluPintarOv(k, l); if(prueba) $('go-kick').textContent = 'PRUEBA · ' + GLU_TIT[k];
     if(prueba) $('go-sub').textContent = 'Así suena y se ve con MIDOSIS abierta. Es una prueba, no es una lectura.';
     // Menos de 70 (el límite de HIPO): las dos opciones. Entre 70 y el valor elegido todavía no es HIPO: solo medir con el dedo
     var esHipo = l.v < state.low || l.nota === 'LO';
@@ -6922,6 +6923,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   if(NAT) (function(){
     body.classList.add('nativo');
     var info = natJson('info', {});
+    $('t-hint').textContent = 'Suena al terminar, aunque cierres MIDOSIS o bloquees el teléfono.';
     $('nat-ver').textContent = 'App ' + (info.version || '') + ' · Android ' + (info.android || '');
     $('nat-aj').addEventListener('click', function(){ NAT.ajustes(); });
     $('glu-son').addEventListener('click', function(){ NAT.ajustes(); });
@@ -6959,19 +6961,22 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     natCronos = cronos; cronos(); setInterval(cronos, 1000);
 
     /* La app avisa qué está sonando: acá se muestra el cartel con las opciones, sin sonido propio */
+    var suena = null;
     function cartel(k){
+      if(suena !== k) return; // ya se calló mientras llegaba la lectura
       if(['baja', 'bajando', 'alta', 'subiendo', 'sinDatos'].indexOf(k) < 0 || sync.rol === 'off') return;
       var l = gluUlt(); if(!l || !$('ov-glu').hidden || gluOcupado(l)) return;
       gluAlarma(k, l, false);
     }
     window.__midosisNativo = {
       evento:function(k){ // abrieron MIDOSIS desde una alarma, o suena con MIDOSIS a la vista
+        suena = k;
         if(MENU.indexOf(viewNow) >= 0 && k !== 'comer' && k !== 'grasa' && sync.rol !== 'off') swapView('view-sensor');
         gluPedir(false).then(function(){ cartel(k); });
       },
       volvio:function(){ leerAl(); permisos(); cronos(); },
       aviso:function(){ if(sync.rol !== 'off') pull(); }, // llegó un registro nuevo (celulares de la familia)
-      callada:function(){ if(gluSonando && !gluSonando.prueba){ gluSonando = null; $('ov-glu').dataset.sonando = '0'; $('ov-glu').hidden = true; syncModal(); } }
+      callada:function(){ suena = null; if(gluSonando && !gluSonando.prueba){ gluSonando = null; $('ov-glu').dataset.sonando = '0'; $('ov-glu').hidden = true; syncModal(); } }
     };
     natGlu = function(res){ natConectar(); $('nat-script').hidden = !(sync.rol === 'familia' && !(res.version >= 25)); };
     function permisos(){ var f = false; try{ f = NAT.faltaPermiso(); }catch(e){} $('nat-falta').hidden = !f; }
