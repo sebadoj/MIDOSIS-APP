@@ -2,9 +2,9 @@
 import subprocess, time, os, re, sys, urllib.request, html, json
 P = 'uy.midosis.guardian'; S = sys.argv[1]; os.makedirs(S, exist_ok=True); R = []; CORTA = len(sys.argv) > 4 and sys.argv[4] == 'corta'
 def sh(*a, t=60):
-    try: return subprocess.run(['adb', 'shell', *a], capture_output=True, text=True, timeout=t).stdout
+    try: return subprocess.run(['adb', 'shell', *a], capture_output=True, text=True, errors='replace', timeout=t).stdout
     except subprocess.TimeoutExpired: return ''
-def adb(*a, t=180): return subprocess.run(['adb', *a], capture_output=True, text=True, timeout=t)
+def adb(*a, t=180): return subprocess.run(['adb', *a], capture_output=True, text=True, errors='replace', timeout=t)
 def poner(**k): urllib.request.urlopen('http://127.0.0.1:8099/poner?' + '&'.join(f'{a}={b}' for a, b in k.items())).read()
 def foto(n): open(f'{S}/{n}.png', 'wb').write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout)
 def ok(n, c, extra=''): R.append((bool(c), n)); print(('OK   ' if c else 'MAL  ') + n + (f'   [{extra}]' if extra != '' else ''), flush=True)
@@ -70,6 +70,9 @@ def arranco(): return espera(lambda: sh('getprop sys.boot_completed').strip() ==
 
 sdk = sh('getprop ro.build.version.sdk').strip(); print('Android API', sdk)
 sh('settings put global window_animation_scale 0; settings put system screen_off_timeout 600000'); sh('cmd notification set_dnd off')
+# Los dos APK firmados de verdad: la 1.0 encima del Guardián 0.2, como en los teléfonos
+print(adb('install', 'instalar/MIDOSIS-Guardian-0.2-beta1.apk').stdout); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(5); sh(f'pm grant {P} android.permission.POST_NOTIFICATIONS; dumpsys deviceidle whitelist +{P}'); x = adb('install', '-r', 'instalar/MIDOSIS-1.0-beta1.apk'); ok('se instala encima del Guardián 0.2', 'Success' in x.stdout, x.stdout + x.stderr)
+midosis(); time.sleep(25); foto('00-encima'); d = sh(f'dumpsys package {P}'); ok('queda la 1.0, con los permisos que ya tenía', 'versionName=1.0-beta1' in d and 'POST_NOTIFICATIONS: granted=true' in d and P in sh('dumpsys deviceidle whitelist') and 'MainActivity' in resumida() and 'FATAL' not in adb('logcat', '-d', '-s', 'AndroidRuntime').stdout); adb('uninstall', P)
 # Primero el APK final, el que se instala de verdad: que abra
 print(adb('install', sys.argv[3]).stdout); midosis(); time.sleep(25); foto('00-final'); ok('el APK final abre', 'uy.midosis' in sh('dumpsys activity activities | grep -i ResumedActivity') and 'FATAL' not in adb('logcat', '-d', '-s', 'AndroidRuntime').stdout)
 ok('el APK final no trae las piezas de prueba', '.Prueba' not in sh(f'dumpsys package {P}')); adb('uninstall', P)
