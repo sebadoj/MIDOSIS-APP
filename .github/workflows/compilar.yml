@@ -27,7 +27,7 @@ jobs:
   emulador:
     needs: compilar
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy: { fail-fast: false, matrix: { api: [34, 36] } }
     steps:
       - uses: actions/checkout@v4
@@ -38,6 +38,7 @@ jobs:
           T=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
           keytool -genkeypair -keystore k.jks -storepass prueba1 -alias a -keyalg RSA -dname CN=prueba 2>/dev/null
           $T/zipalign -f 4 s/app-release-unsigned.apk s/final.apk && $T/apksigner sign --ks k.jks --ks-pass pass:prueba1 s/final.apk
+      - run: pip install -q websocket-client
       - run: nohup python3 pruebas/servidor.py > /dev/null 2>&1 &
       - uses: reactivecircus/android-emulator-runner@v2
         with:

@@ -30,6 +30,6 @@ class Arranque : BroadcastReceiver() {
         if (i.action !in listOf(Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED)) return
         if (!Datos.de(c).conectado) return
         Datos.de(c).anotar(when (i.action) { Intent.ACTION_LOCKED_BOOT_COMPLETED -> "Teléfono prendido (sin desbloquear)"; Intent.ACTION_BOOT_COMPLETED -> "Teléfono prendido"; else -> "Guardián actualizado" })
-        Latido.programar(c); GuardianService.arrancar(c)
+        Cronos.revisar(c, true); Latido.programar(c); GuardianService.arrancar(c)
     }
 }

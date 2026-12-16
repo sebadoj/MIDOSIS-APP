@@ -13,6 +13,8 @@ class Prueba : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val d = Datos.de(c)
         i.getStringExtra("url")?.let { d.url = it }; i.getStringExtra("clave")?.let { d.clave = it }
+        i.getStringExtra("rol")?.let { d.rol = it; d.avisoT = 0 }; if (i.hasExtra("soloCopia")) d.soloCopia = i.getBooleanExtra("soloCopia", false)
+        i.getStringExtra("crono")?.let { Cronos.programar(c, it, System.currentTimeMillis() + i.getIntExtra("seg", 30) * 1000L, "PRUEBA $it", "Cuenta de prueba") }
         if (i.hasExtra("sinDatos")) d.prefs = d.prefs.copy(sinDatos = i.getIntExtra("sinDatos", 30))
         if (i.hasExtra("desde")) { d.nocheDesde = i.getIntExtra("desde", 0); d.nocheHasta = i.getIntExtra("hasta", 0) }
         i.getStringExtra("tonoDia")?.let { d.tonoDia = it }

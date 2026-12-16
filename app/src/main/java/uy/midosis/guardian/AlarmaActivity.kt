@@ -17,6 +17,7 @@ import android.widget.TextView
 class AlarmaActivity : Activity() {
     private lateinit var caja: LinearLayout
     private var abriendo = false
+    private val escucha: () -> Unit = { pintar() }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -24,33 +25,34 @@ class AlarmaActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         caja = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(24), dp(32), dp(24), dp(32)) }
         setContentView(caja)
-        Alarma.alCambiar = { pintar() }
+        Alarma.escuchar(escucha)
         pintar()
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); pintar() }
-    override fun onDestroy() { Alarma.alCambiar = null; super.onDestroy() }
+    override fun onDestroy() { Alarma.dejar(escucha); super.onDestroy() }
     @Deprecated("Deprecated in Java") override fun onBackPressed() {} // volver no alcanza: hay que tocar un botón
 
     private fun pintar() {
         val a = Alarma.activa ?: run { if (!abriendo) finish(); return }
-        val (arriba, abajo) = when (a.k) { "baja", "prueba" -> 0xFFE5484D.toInt() to 0xFF9E150F.toInt(); "sinDatos" -> 0xFF4A5B6E.toInt() to 0xFF202C39.toInt(); else -> 0xFFC96F05.toInt() to 0xFF8A4303.toInt() }
+        val (arriba, abajo) = when (a.k) { "baja", "prueba", "hipo15", "famhipo" -> 0xFFE5484D.toInt() to 0xFF9E150F.toInt(); "sinDatos" -> 0xFF4A5B6E.toInt() to 0xFF202C39.toInt(); "comer" -> 0xFF15936A.toInt() to 0xFF075A3D.toInt(); else -> 0xFFC96F05.toInt() to 0xFF8A4303.toInt() }
         caja.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(arriba, abajo))
         window.statusBarColor = arriba; window.navigationBarColor = abajo
         caja.removeAllViews()
         val (tit, txt) = Avisos.textos(this, a.k, a.l)
-        texto(tit.substringBefore(" ·"), 28f, true)
-        if (a.k != "sinDatos" && a.k != "prueba") texto("${Evaluador.valor(a.l)} ${Evaluador.flecha(a.l.tr)}", 110f, true)
+        val cuenta = a.k in Cronos.CLAVES
+        texto(tit.substringBefore(" ·"), if (cuenta) 40f else 28f, true)
+        if (!cuenta && a.k != "sinDatos" && a.k != "prueba") texto("${Evaluador.valor(a.l)} ${Evaluador.flecha(a.l.tr)}", 110f, true)
         texto(txt, 20f, false)
         val baja = a.k == "baja"
-        if (baja) boton("Abrir MIDOSIS", true, arriba) { abrirMidosis() }
-        boton(if (baja) "Ya lo estoy tratando · silenciar 15 min" else "Entendido", !baja, arriba) { Alarma.atender(this) }
+        if (baja || cuenta) boton("Abrir MIDOSIS", true, arriba) { abrirMidosis(a.k) }
+        boton(if (baja) "Ya lo estoy tratando · silenciar 15 min" else if (cuenta) "Entendido · apagar" else "Entendido", !baja && !cuenta, arriba) { Alarma.atender(this) }
     }
 
-    private fun abrirMidosis() {
+    private fun abrirMidosis(k: String) {
         abriendo = true
         Alarma.atender(this) // el sonido para enseguida, aunque falte desbloquear
         val km = getSystemService(KeyguardManager::class.java)
-        fun ir() { try { startActivity(Intent(Intent.ACTION_VIEW, Avisos.MIDOSIS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}; finish() }
+        fun ir() { startActivity(Avisos.midosis(this, k)); finish() }
         if (!km.isKeyguardLocked) { ir(); return }
         km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
             override fun onDismissSucceeded() { ir() }

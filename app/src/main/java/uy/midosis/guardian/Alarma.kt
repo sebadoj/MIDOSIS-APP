@@ -20,8 +20,11 @@ import android.provider.Settings
 object Alarma {
     data class Activa(val k: String, val l: Lectura, val desde: Long)
     @Volatile var activa: Activa? = null; private set
-    var alCambiar: (() -> Unit)? = null
-    private val orden = listOf("baja", "bajando", "alta", "subiendo", "sinDatos", "prueba")
+    private val escuchas = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
+    fun escuchar(f: () -> Unit) { escuchas.add(f) }
+    fun dejar(f: () -> Unit) { escuchas.remove(f) }
+    private fun avisar() { escuchas.forEach { it() } }
+    private val orden = listOf("baja", "hipo15", "famhipo", "bajando", "grasa", "comer", "alta", "subiendo", "sinDatos", "prueba")
     private val mano = Handler(Looper.getMainLooper())
     private var musica: MediaPlayer? = null
     private var fin: Runnable? = null
@@ -35,18 +38,24 @@ object Alarma {
         val c = c0.applicationContext
         mano.post {
             val a = activa
-            if (a != null && orden.indexOf(a.k) < orden.indexOf(k)) { Datos.de(c).anotar("ALARMA $k ${Evaluador.valor(l)}: ya sonaba ${a.k}"); return@post }
+            if (a != null && orden.indexOf(a.k) < orden.indexOf(k)) { 
+                val d = Datos.de(c); d.anotar("ALARMA $k ${Evaluador.valor(l)}: ya sonaba ${a.k}")
+                // Ninguna se pierde: vuelve al minuto, cuando la otra ya se atendió
+                if (k in Cronos.CLAVES) Cronos.otraVez(c, k, 1, false) else if (a.k in Cronos.CLAVES) d.guardarAvisado(d.avisado().also { it[k] = 0L })
+                return@post
+            }
+            if (a != null && a.k != k && a.k in Cronos.CLAVES) Cronos.otraVez(c, a.k, 1, false)
             callar(c)
             activa = Activa(k, l, System.currentTimeMillis())
-            val seg = when (k) { "baja" -> 120L; "sinDatos" -> 45L; "prueba" -> 60L; else -> 30L }
+            val seg = when (k) { "baja", "hipo15", "famhipo" -> 120L; "comer", "grasa" -> 60L; "sinDatos" -> 45L; "prueba" -> 60L; else -> 30L }
             despierto = c.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "midosis:alarma").apply { acquire((seg + 5) * 1000) }
             val n = noche ?: Datos.de(c).esNoche()
-            Datos.de(c).anotar("ALARMA $k ${Evaluador.valor(l)} (lectura de las ${Datos.hora(l.t)}) · sonido de ${if (n) "noche" else "día"}")
+            Datos.de(c).anotar("ALARMA $k ${if (k in Cronos.CLAVES) "" else "${Evaluador.valor(l)} (lectura de las ${Datos.hora(l.t)}) "}· sonido de ${if (n) "noche" else "día"}")
             Avisos.nm(c).cancel(Avisos.ALARMA) // para que vuelva a abrir la pantalla completa
             Avisos.nm(c).notify(Avisos.ALARMA, Avisos.alarma(c, k, l, true))
             sonido(c, n); vibrar(c, k)
             fin = Runnable { vencida(c) }.also { mano.postDelayed(it, seg * 1000) }
-            alCambiar?.invoke()
+            avisar()
         }
     }
 
@@ -62,7 +71,7 @@ object Alarma {
             }
             callar(c); activa = null
             Avisos.nm(c).cancel(Avisos.ALARMA)
-            alCambiar?.invoke()
+            avisar()
         }
     }
 
@@ -71,9 +80,10 @@ object Alarma {
         callar(c); activa = null
         val d = Datos.de(c)
         d.anotar("ALARMA ${a.k} sin atender")
+        if (a.k in Cronos.CLAVES) Cronos.otraVez(c, a.k, 3, true)
         if (a.k == "baja") d.guardarAvisado(d.avisado().also { Evaluador.reintentarBaja(it, d.ahora()) })
         Avisos.nm(c).notify(Avisos.ALARMA, Avisos.alarma(c, a.k, a.l, false)) // queda el aviso, sin sonido
-        alCambiar?.invoke()
+        avisar()
     }
 
     private fun sonido(c: Context, noche: Boolean) {
@@ -102,7 +112,7 @@ object Alarma {
 
     private fun vibrar(c: Context, k: String) {
         val v = c.getSystemService(Vibrator::class.java) ?: return
-        val ef = VibrationEffect.createWaveform(if (k == "baja") longArrayOf(0, 900, 250, 900, 250, 900, 900) else longArrayOf(0, 500, 400, 500, 1200), 0)
+        val ef = VibrationEffect.createWaveform(if (k == "baja" || k == "hipo15" || k == "famhipo") longArrayOf(0, 900, 250, 900, 250, 900, 900) else longArrayOf(0, 500, 400, 500, 1200), 0)
         if (android.os.Build.VERSION.SDK_INT >= 33) v.vibrate(ef, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM))
         else @Suppress("DEPRECATION") v.vibrate(ef, ATRIB)
     }

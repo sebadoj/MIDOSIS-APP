@@ -20,7 +20,7 @@ class GuardianService : Service() {
     override fun onCreate() {
         super.onCreate()
         hilo = HandlerThread("guardian").also { it.start() }; mano = Handler(hilo.looper)
-        Datos.de(this).anotar("Guardián en marcha")
+        Datos.de(this).anotar("Guardián en marcha"); Cronos.revisar(this, true)
     }
 
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
@@ -60,19 +60,31 @@ class GuardianService : Service() {
             c.startForegroundService(Intent(c, GuardianService::class.java).setAction(accion).apply { if (noche != null) putExtra("noche", noche) }); true
         } catch (e: Exception) { Datos.de(c).anotar("Android no dejó arrancar el guardián: ${e.javaClass.simpleName}"); false }
 
+        /** Aviso de un registro nuevo (solo en los celulares de la familia). Una HIPO deja puesta la alarma para volver a medir. */
+        private fun registro(c: Context, d: Datos, a: org.json.JSONObject) {
+            val hipo = a.optString("tipo") == "hipo"
+            Avisos.registro(c, a.optLong("t"), a.optString("titulo"), a.optString("cuerpo"), a.optInt("hipo") == 1)
+            d.anotar("Aviso: ${a.optString("titulo")}")
+            val fin = a.optLong("fin")
+            if (hipo && fin > System.currentTimeMillis()) Cronos.programar(c, "famhipo", fin, "HIPO: 15 MINUTOS", "Pasaron los 15 minutos de la ${a.optString("paso").lowercase()}. Hay que volver a medir la glicemia.")
+            else if ((hipo && fin == 0L) || a.optInt("cancela") == 1) Cronos.cancelar(c, "famhipo")
+            MainActivity.visible?.avisar()
+        }
+
         fun pasada(c: Context) {
             val d = Datos.de(c); val t = System.currentTimeMillis()
             val hueco = t - d.ultimoCiclo
             if (d.ultimoCiclo > 0 && hueco > (d.cadaMin + 3) * Evaluador.MIN) d.anotar("HUECO: el guardián estuvo ${hueco / Evaluador.MIN} min sin correr")
             d.ultimoCiclo = t
+            Cronos.revisar(c)
             if (!d.conectado) return
             val antes = d.error
-            Planilla.actualizar(d)
+            Planilla.actualizar(d).forEach { registro(c, d, it) }
             if (d.error != antes) d.anotar(if (d.error.isEmpty()) "Conexión recuperada" else "Problema: ${Planilla.motivo(d)}")
             val l = d.lectura ?: return
             // Solo este hilo evalúa; la marca de cada alarma se relee por si justo la atendieron
             val e = d.avisado()
-            val l2 = Evaluador.evaluar(Evaluador.efectivas(d.prefs, l), l, e, d.ahora())
+            val l2 = Evaluador.evaluar(Evaluador.efectivas(d.prefs, l), l, e, d.ahora(), Cronos.enHipo(c))
             d.guardarAvisado(e)
             listOf("baja", "bajando", "alta", "subiendo", "sinDatos").firstOrNull { it in l2 }?.let { Alarma.sonar(c, it, l) }
         }

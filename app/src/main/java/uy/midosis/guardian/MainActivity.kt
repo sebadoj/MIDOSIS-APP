@@ -1,278 +1,229 @@
 package uy.midosis.guardian
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.AlarmManager
-import android.app.AlertDialog
-import android.app.NotificationManager
-import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
-import android.provider.Settings
-import android.text.InputType
+import android.provider.MediaStore
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.ServiceWorkerClient
+import android.webkit.ServiceWorkerController
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Button
-import android.widget.EditText
-import android.widget.ImageView
+import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.SeekBar
-import android.widget.Switch
 import android.widget.TextView
-import kotlin.concurrent.thread
+import org.json.JSONObject
+import java.io.File
 
+/**
+ * MIDOSIS completa. Es la misma web de siempre (se actualiza sola), más un puente con el teléfono: alarmas, cuentas regresivas, micrófono y fotos.
+ * Si no hay internet la primera vez, o la publicada es anterior a la 25, usa la copia que viene adentro de la app, con la misma dirección y los mismos datos guardados.
+ */
 class MainActivity : Activity() {
-    private lateinit var raiz: LinearLayout
-    private lateinit var ahora: LinearLayout
-    private lateinit var permisos: LinearLayout
+    private lateinit var web: WebView
+    private lateinit var tapa: LinearLayout
     private val mano = Handler(Looper.getMainLooper())
     private val d by lazy { Datos.de(this) }
-    private val tic = object : Runnable { override fun run() { pintarAhora(); mano.postDelayed(this, 10_000) } }
+    private var lista = false       // la página ya tiene el puente andando
+    private var pedida = false
+    private var cambiando = false   // pasando a la copia: los avisos de la página anterior ya no cuentan
+    private var evento: String? = null
+    private var pideArchivo: ValueCallback<Array<Uri>>? = null
+    private var foto: Pair<File, Uri>? = null
+    private var pideVoz = false
+    private val voz by lazy { Voz(applicationContext, { t, x -> js("window.__midosisVoz&&__midosisVoz(${JSONObject().put("t", t).put("x", x)})") }, { js("window.__midosisDijo&&__midosisDijo()") }) }
+    private val escuchaAlarma: () -> Unit = { mano.post { alarma() } }
 
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        raiz = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(40)) }
-        setContentView(ScrollView(this).apply { addView(raiz); isFocusableInTouchMode = true })
-        armar()
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+        web = WebView(this); web.setBackgroundColor(getColor(R.color.fondo))
+        web.settings.apply { javaScriptEnabled = true; domStorageEnabled = true; mediaPlaybackRequiresUserGesture = false; textZoom = 100; allowFileAccess = false; allowContentAccess = true; setSupportMultipleWindows(false); setSupportZoom(false) }
+        web.addJavascriptInterface(Puente(), "MidosisNativo")
+        web.webViewClient = Cliente(); web.webChromeClient = Cromo()
+        ServiceWorkerController.getInstance().setServiceWorkerClient(object : ServiceWorkerClient() { override fun shouldInterceptRequest(r: WebResourceRequest) = copia(r.url) })
+        tapa = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setBackgroundColor(getColor(R.color.fondo)); setPadding(dp(28), dp(28), dp(28), dp(28)) }
+        setContentView(FrameLayout(this).apply { addView(web, ViewGroup.LayoutParams(-1, -1)); addView(tapa, ViewGroup.LayoutParams(-1, -1)) })
+        esperar(); llegar(intent)
+        usarCopia = BuildConfig.DEBUG && d.soloCopia
+        web.loadUrl(DIRECCION)
     }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); llegar(i) }
+    private fun llegar(i: Intent?) { val k = i?.getStringExtra("evento") ?: return; i.removeExtra("evento"); evento = k; soltarEvento() }
+    private fun soltarEvento() { val k = evento ?: return; if (!lista) return; evento = null; js("__midosisNativo.evento(${JSONObject.quote(k)})") }
+
+    override fun onStart() { super.onStart(); visible = this; web.onResume(); Alarma.escuchar(escuchaAlarma) }
     override fun onResume() {
         super.onResume()
-        GuardianService.alActualizar = { mano.post { pintarAhora() } }
         if (d.conectado) GuardianService.arrancar(this)
-        pintarPermisos(); mano.post(tic)
+        if (lista) js("__midosisNativo.volvio()")
+        alarma()
     }
-    override fun onPause() { GuardianService.alActualizar = null; mano.removeCallbacks(tic); super.onPause() }
-    override fun onRequestPermissionsResult(c: Int, p: Array<out String>, r: IntArray) { pintarPermisos(); if (d.conectado) GuardianService.arrancar(this) }
+    override fun onStop() { super.onStop(); if (visible === this) visible = null; Alarma.dejar(escuchaAlarma); sonaba = null; web.onPause() }
+    override fun onDestroy() { pideArchivo?.onReceiveValue(null); pideArchivo = null; voz.cerrar(); (web.parent as? ViewGroup)?.removeView(web); web.destroy(); super.onDestroy() }
 
-    private fun armar() {
-        raiz.removeAllViews()
-        texto(raiz, "MIDOSIS Guardián", 26f, true)
-        texto(raiz, "Versión ${BuildConfig.VERSION_NAME} · de prueba", 13f, false, R.color.suave)
-        if (!d.conectado) { conectar(); return }
-        ahora = tarjeta()
-        permisos = tarjeta()
-        alarmas()
-        sonidos()
-        val t = tarjeta(); titulo(t, "Este celular")
-        boton(t, "Ver la bitácora", false) { bitacora() }
-        boton(t, "Cambiar la conexión", false) {
-            AlertDialog.Builder(this).setTitle("¿Desconectar este celular?").setMessage("Hasta volver a conectarlo no muestra la glucosa ni suena.").setNegativeButton("No", null)
-                .setPositiveButton("Desconectar") { _, _ -> d.clave = ""; d.lectura = null; d.serie = "[]"; d.anotar("Desconectado a mano"); GuardianService.arrancar(this); armar() }.show()
+    /** Suena (o dejó de sonar) una alarma con MIDOSIS a la vista: la página muestra o saca el cartel. */
+    private var sonaba: String? = null
+    private fun alarma() {
+        if (!lista) return
+        val k = Alarma.activa?.k
+        if (k == sonaba) return
+        if (k != null && k != "prueba") js("__midosisNativo.evento(${JSONObject.quote(k)})") else if (k == null) js("__midosisNativo.callada()")
+        sonaba = k
+    }
+    fun avisar() { mano.post { if (lista) js("__midosisNativo.aviso()") } }
+    private fun js(t: String) { mano.post { try { web.evaluateJavascript(t, null) } catch (_: Exception) {} } }
+
+    @Deprecated("Deprecated in Java") override fun onBackPressed() {
+        if (!lista) { moveTaskToBack(true); return }
+        web.evaluateJavascript("window.__midosisAtras?__midosisAtras():false") { if (it != "true") moveTaskToBack(true) }
+    }
+
+    /* ---- La página ---- */
+    private inner class Cliente : WebViewClient() {
+        override fun shouldOverrideUrlLoading(w: WebView, r: WebResourceRequest): Boolean {
+            val u = r.url
+            if (!r.isForMainFrame) return false
+            if (u.toString().startsWith(DIRECCION)) return false
+            if (u.scheme == "https" || u.scheme == "mailto") try { startActivity(Intent(Intent.ACTION_VIEW, u)) } catch (_: Exception) {} // Drive y demás, en el navegador
+            return true
         }
-        pintarAhora(); pintarPermisos()
-    }
-
-    /* ---- Conexión ---- */
-    private fun conectar() {
-        val t = tarjeta(); titulo(t, "Conectar con la planilla")
-        texto(t, "Los mismos datos que en MIDOSIS → SISTEMA → Registro familiar. Usá la clave de la familia en todos los celulares: el guardián solo lee.", 15f, false, R.color.suave)
-        val u = campo(t, "Dirección (termina en /exec)", d.url, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
-        val k = campo(t, "Clave de la familia", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        val m = TextView(this).apply { textSize = 15f; setTextColor(getColor(R.color.baja)) }
-        lateinit var b: Button
-        b = boton(t, "Conectar", true) {
-            val url = u.text.toString().trim(); val cl = k.text.toString().trim()
-            if (!Planilla.direccionOk(url)) { m.text = "La dirección tiene que empezar con https://script.google.com y terminar en /exec."; return@boton }
-            if (cl.isEmpty()) { m.text = "Falta la clave."; return@boton }
-            b.isEnabled = false; m.text = "Conectando…"
-            val u0 = d.url; val c0 = d.clave
-            thread {
-                d.url = url; d.clave = cl
-                val err = try { Planilla.pedir(d, "probar"); null } catch (e: Exception) { e.message ?: "No se pudo conectar" }
-                if (err != null) { d.url = u0; d.clave = c0 }
-                runOnUiThread { if (err != null) { m.text = err; b.isEnabled = true } else { d.anotar("Conectado"); pedirNotif(); GuardianService.arrancar(this); armar() } }
+        override fun shouldInterceptRequest(w: WebView, r: WebResourceRequest) = copia(r.url)
+        override fun onReceivedError(w: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) fallo("sin conexión") }
+        override fun onReceivedHttpError(w: WebView, r: WebResourceRequest, e: WebResourceResponse) { if (r.isForMainFrame) fallo("respuesta ${e.statusCode}") }
+        override fun onPageStarted(w: WebView, u: String, f: android.graphics.Bitmap?) { if (pedida) { pedida = false; cambiando = false } }
+        override fun onPageFinished(w: WebView, u: String) {
+            if (!u.startsWith(DIRECCION)) return
+            w.evaluateJavascript("!!window.__midosisNativo") {
+                if (it == "true") { if (!lista) { lista = true; tapa.visibility = View.GONE; d.anotar("MIDOSIS abierta" + if (usarCopia) " (copia de la app)" else ""); soltarEvento(); alarma() } }
+                else fallo("versión anterior")
             }
         }
-        t.addView(m)
+        override fun onRenderProcessGone(w: WebView, e: RenderProcessGoneDetail): Boolean { d.anotar("La página se cerró sola: se vuelve a abrir"); recreate(); return true }
     }
+    private fun fallo(por: String) {
+        if (lista || cambiando) return
+        if (usarCopia) { noAbre(); return }
+        d.anotar("MIDOSIS de internet no disponible ($por): uso la copia"); usarCopia = true; cambiando = true
+        mano.post { pedida = true; web.loadUrl(DIRECCION) }
+    }
+    /** Los archivos de la copia interna, con la dirección de siempre. */
+    private fun copia(u: Uri): WebResourceResponse? {
+        if (!usarCopia || !u.toString().startsWith(DIRECCION)) return null
+        val f = (u.path ?: "").removePrefix("/DOSIS/").ifEmpty { "index.html" }
+        return try {
+            val tipo = when (f.substringAfterLast('.')) { "html" -> "text/html"; "js" -> "text/javascript"; "webmanifest" -> "application/manifest+json"; "png" -> "image/png"; "woff2" -> "font/woff2"; "css" -> "text/css"; else -> "application/octet-stream" }
+            WebResourceResponse(tipo, if (tipo.startsWith("text") || tipo.endsWith("json")) "utf-8" else null, assets.open("web/$f")).apply { responseHeaders = mapOf("Cache-Control" to "no-cache") }
+        } catch (_: Exception) { WebResourceResponse("text/plain", "utf-8", 404, "No esta", emptyMap(), null) }
+    }
+    private fun esperar() { tapa.removeAllViews(); tapa.visibility = View.VISIBLE; texto("MIDOSIS", 34f) }
+    private fun noAbre() {
+        tapa.removeAllViews(); tapa.visibility = View.VISIBLE
+        texto("MIDOSIS no pudo abrir", 24f); texto("La glucosa y las alarmas siguen andando en la notificación.", 17f)
+        boton("Probar de nuevo") { recreate() }; boton("Ajustes") { startActivity(Intent(this, AjustesActivity::class.java)) }
+    }
+    private fun texto(t: String, sp: Float) { tapa.addView(TextView(this).apply { text = t; textSize = sp; gravity = Gravity.CENTER; setTextColor(getColor(R.color.tinta)); setPadding(0, 0, 0, dp(16)) }) }
+    private fun boton(t: String, f: () -> Unit) { tapa.addView(Button(this).apply { text = t; isAllCaps = false; textSize = 17f; setOnClickListener { f() } }, LinearLayout.LayoutParams(-1, dp(60)).apply { topMargin = dp(8) }) }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    /* ---- Lectura ---- */
-    private fun pintarAhora() {
-        if (!d.conectado || !::ahora.isInitialized) return
-        val l = d.lectura; val h = d.ahora(); val e = Evaluador.estado(l, h)
-        val col = getColor(when (e) { "ok" -> R.color.ok; "alta" -> R.color.alta; "baja" -> R.color.baja; else -> R.color.vieja })
-        ahora.removeAllViews(); ahora.gravity = Gravity.CENTER_HORIZONTAL
-        texto(ahora, when (e) { "ok" -> "EN RANGO"; "alta" -> "ALTA"; "baja" -> "BAJA"; else -> "SIN DATOS" }, 15f, true).setTextColor(col)
-        texto(ahora, if (l == null) "---" else "${Evaluador.valor(l)} ${if (e == "vieja") "" else Evaluador.flecha(l.tr)}".trim(), 84f, true).apply { setTextColor(if (e == "vieja" || l == null) getColor(R.color.suave) else getColor(R.color.tinta)); gravity = Gravity.CENTER; if (e == "vieja") alpha = .5f }
-        texto(ahora, if (l == null) Planilla.motivo(d) else (if (e == "vieja") "Última lectura " else "") + Evaluador.hace(h - l.t) + " · " + Datos.hora(l.t), 18f, true).gravity = Gravity.CENTER
-        if (l != null && (e == "vieja" || d.error.isNotEmpty())) texto(ahora, (if (e == "vieja") "No es el valor de ahora. " else "") + Planilla.motivo(d), 15f, false, R.color.suave).gravity = Gravity.CENTER
-        val p = d.puntos(h - 6 * 60 * Evaluador.MIN)
-        if (p.isNotEmpty()) {
-            ahora.addView(ImageView(this).apply { setImageBitmap(Widget.grafico(p, h - 6 * 60 * Evaluador.MIN, h, 960, 300, getColor(R.color.acento), (getColor(R.color.ok) and 0xFFFFFF) or 0x22000000, 7f)); adjustViewBounds = true; contentDescription = "Glucosa de las últimas 6 horas" }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-            texto(ahora, "Últimas 6 horas · la franja es 70 a 180", 12f, false, R.color.suave)
+    /* ---- Fotos y archivos ---- */
+    private inner class Cromo : WebChromeClient() {
+        override fun onShowFileChooser(w: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+            pideArchivo?.onReceiveValue(null); pideArchivo = cb
+            return try {
+                if (p.isCaptureEnabled) {
+                    val f = Fotos.nuevo(this@MainActivity, "foto-${System.currentTimeMillis()}.jpg"); foto = f
+                    val i = Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, f.second).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    i.clipData = android.content.ClipData.newRawUri("", f.second)
+                    @Suppress("DEPRECATION") startActivityForResult(i, CAMARA)
+                } else { foto = null; @Suppress("DEPRECATION") startActivityForResult(p.createIntent(), ARCHIVO) }
+                true
+            } catch (_: Exception) { pideArchivo = null; foto = null; false }
         }
-        boton(ahora, "Abrir MIDOSIS", true) { try { startActivity(Intent(Intent.ACTION_VIEW, Avisos.MIDOSIS)) } catch (_: Exception) {} }
-        texto(ahora, if (d.ultimaConsultaOk > 0) "Última consulta a la planilla: ${Datos.hora(d.ultimaConsultaOk)}" else "Todavía no pudo consultar la planilla", 13f, false, R.color.suave)
-    }
-
-    /* ---- Permisos: sin estos, no es confiable ---- */
-    private fun pintarPermisos() {
-        if (!d.conectado || !::permisos.isInitialized) return
-        permisos.removeAllViews(); titulo(permisos, "Para que suene siempre")
-        val nm = getSystemService(NotificationManager::class.java); val paq = Uri.parse("package:$packageName")
-        val lista = ArrayList<Triple<String, Boolean, () -> Unit>>()
-        lista.add(Triple("Notificaciones", nm.areNotificationsEnabled()) { pedirNotif() })
-        lista.add(Triple("Batería sin restricciones", getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) { ir(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, paq)) })
-        if (Build.VERSION.SDK_INT >= 34) lista.add(Triple("Pantalla completa con el teléfono bloqueado", nm.canUseFullScreenIntent()) { ir(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, paq)) })
-        if (Build.VERSION.SDK_INT >= 31) lista.add(Triple("Alarmas exactas", getSystemService(AlarmManager::class.java).canScheduleExactAlarms()) { ir(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, paq)) })
-        val falta = lista.any { !it.second }
-        texto(permisos, if (falta) "Falta activar lo que está en rojo." else "Todo activado ✓", 16f, true).setTextColor(getColor(if (falta) R.color.baja else R.color.ok))
-        for ((n, si, f) in lista) {
-            val r = fila(permisos)
-            r.addView(TextView(this).apply { text = (if (si) "✓  " else "✗  ") + n; textSize = 16f; setTextColor(getColor(if (si) R.color.tinta else R.color.baja)) }, LinearLayout.LayoutParams(0, -2, 1f))
-            if (!si) r.addView(chico("Activar", f))
-        }
-        texto(permisos, "En Samsung, además: Ajustes → Batería → Límites de uso en segundo plano → Aplicaciones sin autosuspensión (o «nunca suspendidas») → + → MIDOSIS Guardián.", 14f, false, R.color.suave)
-        boton(permisos, "Abrir ajustes de batería", false) { ir(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS)) }
-    }
-    private fun pedirNotif() {
-        val p = Manifest.permission.POST_NOTIFICATIONS
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED && !d.bitacora().any { it.endsWith("Pedido de notificaciones") }) { d.anotar("Pedido de notificaciones"); requestPermissions(arrayOf(p), 1) }
-        else if (!getSystemService(NotificationManager::class.java).areNotificationsEnabled()) ir(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
-    }
-    private fun ir(i: Intent) { try { startActivity(i) } catch (_: Exception) { try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) {} } }
-
-    /* ---- Alarmas ---- */
-    /* ---- Sonido de día y de noche ---- */
-    private var tonoDe = false // cuál se está eligiendo: true = noche
-    private val nomTono = HashMap<Boolean, Button>()
-    private fun tono(noche: Boolean) = if (noche) d.tonoNoche else d.tonoDia
-    private fun nombreTono(noche: Boolean): String {
-        val u = tono(noche); if (u.isEmpty()) return "El de la alarma del teléfono"
-        return try { RingtoneManager.getRingtone(this, Uri.parse(u))?.getTitle(this) ?: "Tono elegido" } catch (_: Exception) { "Tono elegido" }
-    }
-    private fun sonidos() {
-        val t = tarjeta(); titulo(t, "Sonido de las alarmas")
-        texto(t, "Uno para el día y otro para la noche. Suenan aunque el teléfono esté en silencio.", 14f, false, R.color.suave)
-        val cual = TextView(this).apply { textSize = 14f; setTextColor(getColor(R.color.ok)) }
-        lateinit var horas: Array<Button>
-        fun pintarCual() {
-            horas[0].text = "De noche desde las ${Datos.hm(d.nocheDesde)}"; horas[1].text = "Hasta las ${Datos.hm(d.nocheHasta)}"
-            cual.text = if (d.nocheDesde == d.nocheHasta) "Las dos horas son iguales: suena siempre el de día." else "Ahora vale el de ${if (d.esNoche()) "noche" else "día"}."
-        }
-        for (noche in listOf(false, true)) {
-            texto(t, if (noche) "NOCHE" else "DÍA", 18f, true).setPadding(0, dp(14), 0, 0)
-            nomTono[noche] = boton(t, "", false) {
-                tonoDe = noche
-                try {
-                    @Suppress("DEPRECATION") startActivityForResult(Intent(RingtoneManager.ACTION_RINGTONE_PICKER).putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, if (noche) "Sonido de noche" else "Sonido de día").putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false).putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, Settings.System.DEFAULT_ALARM_ALERT_URI)
-                        .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, if (tono(noche).isEmpty()) Settings.System.DEFAULT_ALARM_ALERT_URI else Uri.parse(tono(noche))), 7)
-                } catch (_: Exception) { cual.text = "Este teléfono no tiene para elegir tonos." }
-            }
-            val min = if (noche) Datos.NOCHE_MIN else Datos.DIA_MIN
-            val lb = texto(t, "", 15f, false)
-            fun vol() = if (noche) d.volumenNoche else d.volumenDia
-            fun pintar() { nomTono[noche]!!.text = "♪  " + nombreTono(noche); lb.text = "Volumen: ${vol()} %" }
-            t.addView(SeekBar(this).apply { max = 100 - min; progress = vol() - min; contentDescription = "Volumen de " + if (noche) "noche" else "día"
-                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(s: SeekBar, v: Int, u: Boolean) { if (u) { if (noche) d.volumenNoche = min + v else d.volumenDia = min + v; pintar() } }
-                    override fun onStartTrackingTouch(s: SeekBar) {}
-                    override fun onStopTrackingTouch(s: SeekBar) { d.anotar("Volumen de ${if (noche) "noche" else "día"}: ${vol()} %") } }) }, LinearLayout.LayoutParams(-1, dp(48)))
-            boton(t, if (noche) "Probar el de noche" else "Probar el de día", false) { GuardianService.arrancar(this, GuardianService.PRUEBA, noche) }
-            pintar()
-        }
-        fun hora(desde: Boolean): Button = boton(t, "", false) {
-            val v = if (desde) d.nocheDesde else d.nocheHasta
-            TimePickerDialog(this, { _, h, mi -> if (desde) d.nocheDesde = h * 60 + mi else d.nocheHasta = h * 60 + mi; d.anotar("Noche: de ${Datos.hm(d.nocheDesde)} a ${Datos.hm(d.nocheHasta)}"); pintarCual() }, v / 60, v % 60, true).show()
-        }
-        texto(t, "HORARIO", 18f, true).setPadding(0, dp(14), 0, 0)
-        horas = arrayOf(hora(true), hora(false))
-        t.addView(cual); pintarCual()
     }
     @Deprecated("Deprecated in Java") override fun onActivityResult(c: Int, r: Int, i: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(c, r, i)
-        if (c != 7 || r != RESULT_OK) return
-        @Suppress("DEPRECATION") val u: Uri? = i?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-        val v = if (u == null || u == Settings.System.DEFAULT_ALARM_ALERT_URI) "" else u.toString()
-        if (tonoDe) d.tonoNoche = v else d.tonoDia = v
-        nomTono[tonoDe]?.text = "♪  " + nombreTono(tonoDe); d.anotar("Tono de ${if (tonoDe) "noche" else "día"}: ${nombreTono(tonoDe)}")
+        if (c != CAMARA && c != ARCHIVO) return
+        val cb = pideArchivo ?: return; pideArchivo = null
+        val f = foto; foto = null
+        cb.onReceiveValue(if (r != RESULT_OK) null else if (c == CAMARA) (if (f != null && f.first.length() > 0) arrayOf(f.second) else null) else WebChromeClient.FileChooserParams.parseResult(r, i))
     }
 
-    private fun alarmas() {
-        val t = tarjeta(); titulo(t, "Alarmas de este celular")
-        texto(t, "Son propias del guardián: no cambian las de MIDOSIS. Elegí los mismos valores.", 14f, false, R.color.suave)
-        val m = TextView(this).apply { textSize = 14f }
-        fun ok(x: String) { m.setTextColor(getColor(R.color.ok)); m.text = x }
-        fun numero(nom: String, uni: String, min: Int, max: Int, con: Boolean, ver: (Prefs) -> Int, poner: (Prefs, Int) -> Prefs, def: Int) {
-            val r = fila(t); val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            r.addView(col, LinearLayout.LayoutParams(0, -2, 1f)); texto(col, nom, 17f, true); texto(col, uni, 13f, false, R.color.suave)
-            var ultimo = ver(d.prefs).let { if (it == 0) def else it }
-            val e = EditText(this).apply { inputType = InputType.TYPE_CLASS_NUMBER; setText(ultimo.toString()); textSize = 19f; gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD; isEnabled = ver(d.prefs) != 0; contentDescription = nom; setSelectAllOnFocus(true) }
-            fun guardar() {
-                val v = e.text.toString().toIntOrNull()
-                if (v == null || v < min || v > max) { e.setText(ultimo.toString()); m.setTextColor(getColor(R.color.baja)); m.text = "$nom: entre $min y $max. Quedó en $ultimo."; return }
-                if (v != ultimo) { ultimo = v; d.prefs = poner(d.prefs, v); ok("Guardado ✓"); d.anotar("$nom: $v"); GuardianService.arrancar(this) }
-            }
-            e.setOnFocusChangeListener { _, f -> if (!f) guardar() }
-            e.setOnEditorActionListener { _, _, _ -> guardar(); e.clearFocus(); false }
-            r.addView(e, LinearLayout.LayoutParams(dp(78), dp(52)))
-            if (con) r.addView(Switch(this).apply { isChecked = ver(d.prefs) != 0; contentDescription = nom; setOnCheckedChangeListener { _, s -> d.prefs = poner(d.prefs, if (s) ultimo else 0); e.isEnabled = s; ok("Guardado ✓"); d.anotar("$nom: ${if (s) "prendida" else "apagada"}") } }, LinearLayout.LayoutParams(dp(64), -2))
-            else r.addView(TextView(this).apply { text = "Siempre\nprendida"; textSize = 11f; gravity = Gravity.CENTER; setTextColor(getColor(R.color.ok)) }, LinearLayout.LayoutParams(dp(64), -2))
-        }
-        fun llave(nom: String, sub: String, ver: (Prefs) -> Int, poner: (Prefs, Int) -> Prefs) {
-            val r = fila(t); val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            r.addView(col, LinearLayout.LayoutParams(0, -2, 1f)); texto(col, nom, 17f, true); texto(col, sub, 13f, false, R.color.suave)
-            r.addView(Switch(this).apply { isChecked = ver(d.prefs) != 0; contentDescription = nom; setOnCheckedChangeListener { _, s -> d.prefs = poner(d.prefs, if (s) 1 else 0); ok("Guardado ✓"); d.anotar("$nom: ${if (s) "prendida" else "apagada"}") } }, LinearLayout.LayoutParams(dp(64), -2))
-        }
-        numero("Baja", "Menos de (mg/dL)", 70, 100, false, { it.baja }, { p, v -> p.copy(baja = v) }, 70)
-        numero("Alta", "Más de (mg/dL)", 150, 400, true, { it.alta }, { p, v -> p.copy(alta = v) }, 250)
-        llave("Bajando rápido ↓", "Flecha para abajo", { it.bajando }, { p, v -> p.copy(bajando = v) })
-        llave("Subiendo rápido ↑", "Flecha para arriba", { it.subiendo }, { p, v -> p.copy(subiendo = v) })
-        numero("Sin datos", "Minutos sin lecturas. Si lo último fue una baja, avisa a los 15", 15, 120, true, { it.sinDatos }, { p, v -> p.copy(sinDatos = v) }, 30)
-        t.addView(m)
-        boton(t, "Probar bloqueado: suena en 15 segundos", false) {
-            ok("Bloqueá el teléfono ahora.")
-            val w = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "midosis:prueba"); w.acquire(20_000)
-            val c = applicationContext; Handler(Looper.getMainLooper()).postDelayed({ Alarma.sonar(c, "prueba", Lectura(d.ahora(), 0, "", "PRUEBA")) }, 15_000)
-        }
-        texto(t, "Las alarmas de la app del sensor quedan prendidas. El guardián depende de internet y de la app del sensor.", 14f, false, R.color.suave)
+    /* ---- Micrófono ---- */
+    private fun escuchar() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { try { voz.escuchar() } catch (e: Exception) { noVoz("código ${e.javaClass.simpleName}") }; return }
+        pideVoz = true; requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 5)
+    }
+    private fun noVoz(x: String) { js("window.__midosisVoz&&__midosisVoz({t:'error',x:${JSONObject.quote(x)}});window.__midosisVoz&&__midosisVoz({t:'fin',x:''})") }
+    override fun onRequestPermissionsResult(c: Int, p: Array<out String>, r: IntArray) {
+        if (c == 5 && pideVoz) { pideVoz = false; if (r.firstOrNull() == PackageManager.PERMISSION_GRANTED) escuchar() else noVoz("not-allowed") }
+        if (lista) js("__midosisNativo.volvio()")
     }
 
-    private fun bitacora() {
-        val t = "MIDOSIS Guardián ${BuildConfig.VERSION_NAME} · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE}\n\n" + d.bitacora().joinToString("\n")
-        AlertDialog.Builder(this).setTitle("Bitácora").setMessage(t).setPositiveButton("Cerrar", null)
-            .setNeutralButton("Compartir") { _, _ -> startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "Compartir la bitácora")) }.show()
+    /* ---- El puente. Solo lo ve la página de MIDOSIS (las demás direcciones se abren en el navegador). Corre en otro hilo. ---- */
+    inner class Puente {
+        @JavascriptInterface fun info() = JSONObject().put("version", BuildConfig.VERSION_NAME).put("android", Build.VERSION.RELEASE).toString()
+        @JavascriptInterface fun conexion() = JSONObject().put("url", d.url).put("clave", d.clave).toString()
+        @JavascriptInterface fun conectar(url: String, clave: String, rol: String) {
+            if (!Planilla.direccionOk(url) || clave.isEmpty() || rol !in listOf("principal", "familia")) return
+            if (url == d.url && clave == d.clave && rol == d.rol) return
+            if (url != d.url) { d.lectura = null; d.serie = "[]" }
+            if (rol != d.rol || url != d.url) d.avisoT = 0
+            d.url = url; d.clave = clave; d.rol = rol; d.anotar("Conectado desde MIDOSIS ($rol)")
+            mano.post { pedirNotif(); Latido.programar(this@MainActivity); GuardianService.arrancar(this@MainActivity) }
+        }
+        @JavascriptInterface fun alarmas(): String { val p = d.prefs; return JSONObject().put("baja", p.baja).put("alta", p.alta).put("bajando", p.bajando).put("subiendo", p.subiendo).put("sinDatos", p.sinDatos).toString() }
+        @JavascriptInterface fun ponerAlarmas(t: String) {
+            val o = try { JSONObject(t) } catch (_: Exception) { return }; val p = d.prefs
+            d.prefs = Prefs(o.optInt("baja", p.baja), o.optInt("alta", p.alta), o.optInt("bajando", p.bajando), o.optInt("subiendo", p.subiendo), o.optInt("sinDatos", p.sinDatos))
+            if (d.prefs != p) { d.anotar("Alarmas: ${d.prefs}"); mano.post { GuardianService.arrancar(this@MainActivity) } }
+        }
+        @JavascriptInterface fun cronos() = Cronos.pendientes(this@MainActivity).toString()
+        @JavascriptInterface fun programar(k: String, t: String, a: String, b: String) { Cronos.programar(applicationContext, k, t.toLongOrNull() ?: return, a, b) }
+        @JavascriptInterface fun cancelar(k: String) { Cronos.cancelar(applicationContext, k) }
+        /** Se cerró ese cartel: calla esas alarmas y no las repite. Si suena otra, sigue, y la página la muestra. */
+        @JavascriptInterface fun callar(ks: String) {
+            val l = ks.split(","); for (k in l) if (k in Cronos.CLAVES) Cronos.cancelar(applicationContext, k)
+            val a = Alarma.activa?.k ?: return
+            if (a in l) { if (a !in Cronos.CLAVES) Alarma.atender(applicationContext) } else mano.postDelayed({ sonaba = null; alarma() }, 400)
+        }
+        @JavascriptInterface fun probar() { GuardianService.arrancar(applicationContext, GuardianService.PRUEBA) }
+        @JavascriptInterface fun ajustes() { mano.post { startActivity(Intent(this@MainActivity, AjustesActivity::class.java)) } }
+        @JavascriptInterface fun faltaPermiso() = d.conectado && Permisos.falta(this@MainActivity)
+        @JavascriptInterface fun hayVoz() = android.speech.SpeechRecognizer.isRecognitionAvailable(this@MainActivity)
+        @JavascriptInterface fun escuchar() { mano.post { this@MainActivity.escuchar() } }
+        @JavascriptInterface fun dejarDeEscuchar() { mano.post { voz.dejar() } }
+        @JavascriptInterface fun decir(t: String) { mano.post { voz.decir(t.take(400)) } }
+        @JavascriptInterface fun compartir(nombre: String, texto: String) {
+            val f = Fotos.nuevo(this@MainActivity, nombre); f.first.writeText(texto)
+            mano.post { try { startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/html").putExtra(Intent.EXTRA_STREAM, f.second).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = android.content.ClipData.newRawUri("", f.second) }, "Compartir")) } catch (_: Exception) {} }
+        }
     }
+    private fun pedirNotif() { if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1) }
 
-    /* ---- Piezas ---- */
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-    private fun tarjeta() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(18), dp(18), dp(18))
-        background = GradientDrawable().apply { cornerRadius = dp(26).toFloat(); setColor(getColor(R.color.tarjeta)); setStroke(dp(1), getColor(R.color.linea)) }
-        raiz.addView(this, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+    companion object {
+        const val DIRECCION = "https://sebadoj.github.io/DOSIS/"
+        private const val CAMARA = 21; private const val ARCHIVO = 22
+        @Volatile private var usarCopia = false
+        /** MIDOSIS a la vista, si lo está. */
+        @Volatile var visible: MainActivity? = null; private set
     }
-    private fun titulo(p: ViewGroup, t: String) = texto(p, t.uppercase(), 13f, true, R.color.suave)
-    private fun texto(p: ViewGroup, t: String, sp: Float, negrita: Boolean, color: Int = R.color.tinta) = TextView(this).apply {
-        text = t; textSize = sp; setTextColor(getColor(color)); if (negrita) typeface = Typeface.create("sans-serif", Typeface.BOLD); setPadding(0, dp(3), 0, dp(3)); if (sp > 60) includeFontPadding = false
-        p.addView(this, LinearLayout.LayoutParams(-1, -2))
-        if (p !== ahoraO()) return@apply
-        gravity = Gravity.CENTER
-    }
-    private fun ahoraO(): View? = if (::ahora.isInitialized) ahora else null
-    private fun fila(p: ViewGroup) = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(8)); p.addView(this, LinearLayout.LayoutParams(-1, -2)) }
-    private fun campo(p: ViewGroup, t: String, v: String, tipo: Int): EditText {
-        texto(p, t, 15f, true)
-        return EditText(this).apply { setText(v); inputType = tipo; textSize = 16f; contentDescription = t; isSaveEnabled = false; p.addView(this, LinearLayout.LayoutParams(-1, dp(54))) }
-    }
-    private fun boton(p: ViewGroup, t: String, lleno: Boolean, f: () -> Unit) = Button(this).apply {
-        text = t; isAllCaps = false; textSize = 17f; stateListAnimator = null
-        setTextColor(if (lleno) getColor(R.color.tarjeta) else getColor(R.color.acento))
-        background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); if (lleno) setColor(getColor(R.color.acento)) else { setColor(getColor(R.color.tarjeta)); setStroke(dp(1), getColor(R.color.linea)) } }
-        setOnClickListener { f() }; p.addView(this, LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = dp(10) })
-    }
-    private fun chico(t: String, f: () -> Unit) = Button(this).apply { text = t; isAllCaps = false; textSize = 15f; backgroundTintList = ColorStateList.valueOf(getColor(R.color.acento)); setTextColor(getColor(R.color.tarjeta)); setOnClickListener { f() } }
 }

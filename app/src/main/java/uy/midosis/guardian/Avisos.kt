@@ -12,7 +12,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.Icon
-import android.net.Uri
 
 /** Notificación fija con el valor y notificación de alarma. */
 object Avisos {
@@ -20,7 +19,8 @@ object Avisos {
     const val ALARMA = 2
     private const val CH_VALOR = "valor"
     private const val CH_ALARMA = "alarma_v1"
-    val MIDOSIS: Uri = Uri.parse("https://sebadoj.github.io/DOSIS/")
+    private const val CH_REGISTROS = "registros_v1"
+    private const val CH_HIPO = "registros_hipo_v1"
 
     fun nm(c: Context) = c.getSystemService(NotificationManager::class.java)!!
 
@@ -29,16 +29,26 @@ object Avisos {
             description = "El valor del sensor, fijo en la barra y en la pantalla bloqueada"
             setShowBadge(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         })
-        nm(c).createNotificationChannel(NotificationChannel(CH_ALARMA, "Alarmas de glucosa", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Pantalla completa. El sonido lo pone el guardián por el volumen de alarma"
+        nm(c).createNotificationChannel(NotificationChannel(CH_REGISTROS, "Avisos de registros", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "Cada dosis, comida o lectura que se registra en MIDOSIS"; lockscreenVisibility = Notification.VISIBILITY_PUBLIC })
+        nm(c).createNotificationChannel(NotificationChannel(CH_HIPO, "Avisos de hipoglicemia", NotificationManager.IMPORTANCE_HIGH).apply { description = "Cuando se registra una hipoglicemia"; enableVibration(true); vibrationPattern = longArrayOf(0, 900, 250, 900, 250, 900); lockscreenVisibility = Notification.VISIBILITY_PUBLIC })
+        nm(c).createNotificationChannel(NotificationChannel(CH_ALARMA, "Alarmas", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Pantalla completa. El sonido lo pone la app por el volumen de alarma"
             setSound(null, null); enableVibration(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         })
     }
 
+    /** Los registros de la persona que usa el sensor, en los celulares de la familia. */
+    fun registro(c: Context, t: Long, titulo: String, cuerpo: String, hipo: Boolean) {
+        nm(c).notify("registro", (t % 100_000).toInt() + 1000, Notification.Builder(c, if (hipo) CH_HIPO else CH_REGISTROS).setSmallIcon(R.drawable.ic_gota).setContentTitle(titulo).setContentText(cuerpo)
+            .setStyle(Notification.BigTextStyle().bigText(cuerpo)).setColor(color(if (hipo) "baja" else "ok")).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setShowWhen(true).setWhen(t - Datos.de(c).desfase).setContentIntent(abrirApp(c)).build())
+    }
+    fun midosis(c: Context, evento: String = ""): Intent = Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply { if (evento.isNotEmpty()) putExtra("evento", evento) }
+
     private fun servicio(c: Context, accion: String, cod: Int) = PendingIntent.getForegroundService(c, cod,
         Intent(c, GuardianService::class.java).setAction(accion), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     fun abrirApp(c: Context): PendingIntent = PendingIntent.getActivity(c, 10,
-        Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        midosis(c), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     private fun pantallaAlarma(c: Context): PendingIntent = PendingIntent.getActivity(c, 11,
         Intent(c, AlarmaActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
@@ -60,7 +70,7 @@ object Avisos {
             .setColor(color(e)).setColorized(true)
         if (android.os.Build.VERSION.SDK_INT >= 31) n.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         when {
-            !d.conectado -> n.setSmallIcon(icono("--")).setContentTitle("MIDOSIS Guardián").setContentText("Falta conectarlo con la planilla").setShowWhen(false)
+            !d.conectado -> n.setSmallIcon(icono("--")).setContentTitle("MIDOSIS").setContentText("Abrila para conectarla con la planilla").setShowWhen(false)
             l == null -> n.setSmallIcon(icono("--")).setContentTitle("Sin lecturas todavía").setContentText(Planilla.motivo(d)).setShowWhen(false)
             e == "vieja" -> n.setSmallIcon(icono("--")).setContentTitle("SIN DATOS · la última fue ${Evaluador.valor(l)} a las ${Datos.hora(l.t)}")
                 .setContentText("No es el valor de ahora. " + Planilla.motivo(d)).setStyle(Notification.BigTextStyle().bigText("No es el valor de ahora. " + Planilla.motivo(d)))
@@ -76,7 +86,7 @@ object Avisos {
     fun alarma(c: Context, k: String, l: Lectura, sonando: Boolean): Notification {
         val (tit, txt) = textos(c, k, l)
         val n = Notification.Builder(c, CH_ALARMA).setSmallIcon(R.drawable.ic_gota).setContentTitle(tit).setContentText(txt).setStyle(Notification.BigTextStyle().bigText(txt))
-            .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setColor(color(if (k == "baja") "baja" else if (k == "sinDatos") "vieja" else "alta")).setColorized(true)
+            .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setColor(color(if (k == "baja" || k == "hipo15" || k == "famhipo") "baja" else if (k == "comer") "ok" else if (k == "sinDatos") "vieja" else "alta")).setColorized(true)
             .setContentIntent(pantallaAlarma(c)).setDeleteIntent(servicio(c, GuardianService.ATENDER, 13)).setOngoing(sonando).setOnlyAlertOnce(!sonando)
             .addAction(Notification.Action.Builder(null, if (k == "baja") "Silenciar 15 min" else "Entendido", servicio(c, GuardianService.ATENDER, 14)).build())
         if (sonando) n.setFullScreenIntent(pantallaAlarma(c), true)
@@ -92,6 +102,7 @@ object Avisos {
             "bajando" -> "BAJANDO RÁPIDO · $v ↓" to cuando
             "subiendo" -> "SUBIENDO RÁPIDO · $v ↑" to cuando
             "sinDatos" -> "SIN DATOS del sensor" to "La última lectura fue $v a las ${Datos.hora(l.t)}, ${Evaluador.hace(d.ahora() - l.t)}. ${Planilla.motivo(d)} Medí con el dedo si hace falta."
+            in Cronos.CLAVES -> Cronos.textos(c, k)
             else -> "PRUEBA de alarma" to "Así suena y se ve. No es una lectura."
         }
     }

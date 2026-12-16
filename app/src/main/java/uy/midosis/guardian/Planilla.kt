@@ -11,7 +11,7 @@ object Planilla {
 
     /** Solo la dirección de un script de Google (termina en /exec). La versión de prueba acepta además el emulador. */
     fun direccionOk(u: String) = Regex("^https://script\\.google\\.com/[A-Za-z0-9_/.-]+/exec$").matches(u) ||
-        (BuildConfig.DEBUG && u.startsWith("http://10.0.2.2:"))
+        (BuildConfig.DEBUG && (u.startsWith("http://10.0.2.2:") || u.startsWith("http://localhost:")))
 
     fun pedir(d: Datos, accion: String, extra: String = ""): JSONObject {
         val url = URL(d.url + "?accion=" + accion + "&clave=" + URLEncoder.encode(d.clave, "UTF-8") + extra)
@@ -29,11 +29,12 @@ object Planilla {
         return o
     }
 
-    /** Trae la última lectura y la guarda. Deja en d.error qué pasó. */
-    fun actualizar(d: Datos) {
+    /** Trae la última lectura y la guarda. Deja en d.error qué pasó. Devuelve los avisos de registros nuevos (familia). */
+    fun actualizar(d: Datos): List<JSONObject> {
+        val nuevos = ArrayList<JSONObject>()
         try {
             val antes = System.currentTimeMillis()
-            val o = pedir(d, "glucosa", "&horas=6" + if (Evaluador.pedirFresca(d.prefs, d.lectura, d.ahora())) "&fresco=1" else "")
+            val o = pedir(d, "glucosa", "&horas=6" + (if (Evaluador.pedirFresca(d.prefs, d.lectura, d.ahora())) "&fresco=1" else "") + (if (d.rol == "familia") "&avisos=${maxOf(1L, d.avisoT)}" else ""))
             if (o.optInt("glu") != 1 || o.optBoolean("falta")) throw Falla("script", "Falta instalar Sensor.gs (versión 23) en la planilla")
             val medio = (antes + System.currentTimeMillis()) / 2
             val dif = o.optLong("ahora", medio) - medio
@@ -45,12 +46,19 @@ object Planilla {
                 val p = d.lectura
                 if (l.v in 20..600 && l.t <= d.ahora() + 5 * Evaluador.MIN && (p == null || l.t >= p.t)) d.lectura = l
             }
+            if (d.rol == "familia") o.optJSONArray("avisos")?.let { l ->
+                val desde = d.avisoT
+                for (i in 0 until l.length()) { val a = l.getJSONObject(i); if (desde > 0 && a.optLong("t") > desde) nuevos.add(a) }
+                // La primera vez solo se toma la hora: no se muestran los de antes
+                d.avisoT = maxOf(desde, nuevos.maxOfOrNull { it.optLong("t") } ?: 0L, if (desde == 0L) d.ahora() else 0L)
+            }
             o.optJSONArray("lecturas")?.let { d.serie = it.toString() }
             d.ultimaConsultaOk = System.currentTimeMillis()
             val e = o.optJSONObject("error")
             d.error = if (e != null) "libre" else ""; d.errorMsg = e?.optString("msg") ?: ""
         } catch (e: Falla) { d.error = e.tipo; d.errorMsg = e.message ?: ""
         } catch (e: Exception) { d.error = "script"; d.errorMsg = "Respuesta inesperada de la planilla" }
+        return nuevos
     }
 
     /** Por qué no hay lectura nueva, en palabras. */

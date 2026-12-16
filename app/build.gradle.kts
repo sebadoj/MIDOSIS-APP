@@ -6,8 +6,8 @@ android {
         applicationId = "uy.midosis.guardian"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2-beta1"
+        versionCode = 3
+        versionName = "1.0-beta1"
     }
     buildFeatures { buildConfig = true }
     buildTypes { release { isMinifyEnabled = false } }

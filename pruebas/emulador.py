@@ -1,4 +1,4 @@
-"""Prueba el guardián en un emulador: lo que tiene que pasar con el teléfono bloqueado, dormido y recién prendido."""
+"""Prueba MIDOSIS en un emulador: lo que tiene que pasar con el teléfono bloqueado, dormido y recién prendido, y la web adentro de la app."""
 import subprocess, time, os, re, sys, urllib.request, html, json
 P = 'uy.midosis.guardian'; S = sys.argv[1]; os.makedirs(S, exist_ok=True); R = []; CORTA = len(sys.argv) > 4 and sys.argv[4] == 'corta'
 def sh(*a, t=60):
@@ -32,16 +32,38 @@ def tocar(t):
     sh('uiautomator dump /sdcard/u.xml'); x = sh('cat /sdcard/u.xml'); m = re.search(r'text="' + re.escape(t) + r'[^"]*"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
     if not m: return False
     a, b, c, d = map(int, m.groups()); sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); return True
-def abrir(): sh(f'am start -W -n {P}/.MainActivity'); time.sleep(3)
+def abrir(): sh(f'am start -W -n {P}/.AjustesActivity'); time.sleep(3)
+def midosis(): sh(f'am start -W -n {P}/.MainActivity'); time.sleep(3)
+def resumida(): return ''.join(re.findall(r'(?:topResumedActivity|mResumedActivity|ResumedActivity:).*', sh('dumpsys activity activities')))
+def js(e, t=20):
+    """Corre algo en la página de MIDOSIS (solo la versión de prueba deja)"""
+    import websocket
+    pid = sh(f'pidof {P}').strip().split(' ')[0]; adb('forward', 'tcp:9333', f'localabstract:webview_devtools_remote_{pid}')
+    l = [x for x in json.load(urllib.request.urlopen('http://127.0.0.1:9333/json', timeout=10)) if x.get('type') == 'page']
+    w = websocket.create_connection(l[0]['webSocketDebuggerUrl'].replace('localhost', '127.0.0.1'), timeout=t, suppress_origin=True)
+    w.send(json.dumps(dict(id=1, method='Runtime.evaluate', params=dict(expression=e, returnByValue=True, awaitPromise=True, userGesture=True))))
+    while True:
+        m = json.loads(w.recv())
+        if m.get('id') == 1: break
+    w.close(); r = m['result']
+    if 'exceptionDetails' in r: raise RuntimeError(str(r['exceptionDetails'])[:300])
+    return r['result'].get('value')
+def jsi(e, d=None):
+    try: return js(e)
+    except Exception as x: print('   js:', str(x)[:200]); return d
+ve = lambda i: f"(e=>!!e&&!e.hidden&&e.offsetParent!==null||!!e&&getComputedStyle(e).position==='fixed'&&!e.hidden)(document.getElementById('{i}'))"
+clic = lambda i: jsi(f"document.getElementById('{i}').click()")
+def registrar(**k): urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8099/exec', data=json.dumps(dict(dict(clave='pruebaP'), **k)).encode())).read()
+def registros(): return json.load(urllib.request.urlopen('http://127.0.0.1:8099/registros'))
 def arranco(): return espera(lambda: sh('getprop sys.boot_completed').strip() == '1', 240, 3)
 
 sdk = sh('getprop ro.build.version.sdk').strip(); print('Android API', sdk)
 sh('settings put global window_animation_scale 0; settings put system screen_off_timeout 600000'); sh('cmd notification set_dnd off')
 # Primero el APK final, el que se instala de verdad: que abra
-print(adb('install', sys.argv[3]).stdout); abrir(); foto('00-final'); ok('el APK final abre', 'uy.midosis' in sh('dumpsys activity activities | grep -i ResumedActivity') and 'FATAL' not in adb('logcat', '-d', '-s', 'AndroidRuntime').stdout)
+print(adb('install', sys.argv[3]).stdout); midosis(); time.sleep(25); foto('00-final'); ok('el APK final abre', 'uy.midosis' in sh('dumpsys activity activities | grep -i ResumedActivity') and 'FATAL' not in adb('logcat', '-d', '-s', 'AndroidRuntime').stdout)
 ok('el APK final no trae las piezas de prueba', '.Prueba' not in sh(f'dumpsys package {P}')); adb('uninstall', P)
 print(adb('install', '-r', '-g', sys.argv[2]).stdout); sh('input keyevent 82')
-abrir(); foto('01-conectar'); ok('abre sin conectar', 'uy.midosis' in sh('dumpsys activity activities | grep -i ResumedActivity'))
+midosis(); ok('la página abre y ve el puente', espera(lambda: js('!!window.__midosisNativo'), 60), bit()); foto('01-conectar'); ok('abre sin conectar', 'uy.midosis' in sh('dumpsys activity activities | grep -i ResumedActivity'))
 cfg('--es url http://10.0.2.2:8099/exec --es clave prueba'); sh(f'am force-stop {P}'); abrir(); time.sleep(6); foto('02-principal-sin-bateria')
 sh(f'dumpsys deviceidle whitelist +{P}'); sh('input keyevent 3'); abrir(); time.sleep(3)
 ok('notificación fija con 112', '112' in notif(), notif()); foto('03-principal')
@@ -99,7 +121,37 @@ print('--- con el teléfono en uso'); sh('input keyevent 224; wm dismiss-keyguar
 # El contador de la notificación no deja usar uiautomator acá: se toca por posición (pantalla de 1080 x 2400)
 sh('cmd statusbar expand-notifications'); time.sleep(2); foto('15-en-uso-panel'); sh('input tap 350 833'); ok('el botón del aviso la calla', espera(lambda: not sonando(), 8, 1)); ok('queda anotada como atendida', 'atendida' in bit().split('\n')[0], bit().split('\n')[0]); sh('cmd statusbar collapse')
 sh('locksettings set-pin 1234'); cfg('--ez olvidar true'); apagar(); poner(v=59, tr='baja'); espera(lambda: 'ALARMA baja 59' in bit(), 100); time.sleep(3); ok('toca Abrir MIDOSIS bloqueado', tocar('Abrir MIDOSIS')); ok('se calla enseguida', espera(lambda: not sonando(), 5, 1)); time.sleep(2); foto('16-pide-pin')
-sh('input text 1234; input keyevent 66'); time.sleep(12); foto('17-midosis'); ok('abre el navegador', re.search('chrome|browser', ''.join(re.findall(r'ResumedActivity.*', sh('dumpsys activity activities'))), re.I)); sh('locksettings clear --old 1234')
+sh('input text 1234; input keyevent 66'); time.sleep(12); foto('17-midosis'); ok('abre MIDOSIS en la app', 'MainActivity' in resumida(), resumida()[:120]); sh('locksettings clear --old 1234')
+print('--- MIDOSIS completa'); sh('input keyevent 224; wm dismiss-keyguard'); adb('reverse', 'tcp:8099', 'tcp:8099'); cfg('--ez atender true --ez olvidar true'); poner(v=112, tr='estable'); midosis()
+def conectar(quien, clave, espera_rol):
+    if not jsi(ve('ov-mudar')): clic('tab-sistema'); clic('nat-quien')
+    time.sleep(1); jsi(f"document.querySelector('#mu-quien [data-v=\"{quien}\"]').click()"); jsi("document.getElementById('mu-url').value='http://localhost:8099/exec'"); jsi(f"document.getElementById('mu-key').value='{clave}'"); foto('20-quien'); clic('mu-ok')
+    return espera(lambda: f'Conectado desde MIDOSIS ({espera_rol})' in bit(), 30)
+espera(lambda: js('!!window.__midosisNativo'), 60); ok('pregunta quién lo usa', jsi(ve('ov-mudar'))); ok('se conecta como familia', conectar('Mamá', 'prueba', 'familia'), jsi("document.getElementById('mu-msg').textContent"))
+ok('muestra 112 en la página', espera(lambda: js("document.getElementById('glu-val').textContent") == '112', 20)); time.sleep(2); foto('21-midosis')
+jsi("(()=>{const e=document.getElementById('ga-alta');e.focus();e.value='260';e.dispatchEvent(new Event('input'));e.blur()})()"); ok('cambiar una alarma en la página cambia la de la app', espera(lambda: 'alta=260' in bit(), 8), bit()[:200])
+ok('sabe si falta algún permiso', jsi("typeof MidosisNativo.faltaPermiso()") == 'boolean', jsi('MidosisNativo.faltaPermiso()')); ok('hay reconocimiento de voz (informativo)', True, jsi('MidosisNativo.hayVoz()'))
+espera(lambda: 'avisoT' in sh(f'run-as {P} cat /data/user_de/0/{P}/shared_prefs/guardian.xml'), 80); sh('locksettings set-pin 1234')
+hh = time.strftime('%H:%M'); id1 = 'md-' + format(0, 'x') + 'prueba1'; poner(fin=150); apagar(); reg = dict(id=id1, fecha=time.strftime('%Y-%m-%d'), hora=hh, tipo='hipo', momento='Hipoglicemia', detalle='Primera ingesta', glicemia=62, tendencia='')
+registrar(registro=reg); e = espera(lambda: 'HIPO · Primera ingesta' in notif(), 90); ok('a la familia le llega el aviso de la HIPO', e, f'{e} s · {notif()}'); ok('y queda puesta la alarma para volver a medir', 'Cuenta famhipo para las' in bit() and 'CRONO.famhipo' in sh('dumpsys alarm'))
+pid = sh(f'pidof {P}').strip(); adb('root'); time.sleep(4); adb('wait-for-device'); adb('reverse', 'tcp:8099', 'tcp:8099'); sh(f'kill -9 {pid}'); e = espera(lambda: 'ALARMA famhipo' in bit(), 200); ok('suena a su hora, bloqueado y con la app cerrada', e, f'{e} s'); time.sleep(3); ok('pantalla completa y sonido', arriba() and sonando() and prendida()); foto('22-hipo15')
+ok('toca apagar', tocar('Entendido')); ok('se calla', espera(lambda: not sonando(), 8, 1)); time.sleep(2)
+poner(fin=600); apagar(); registrar(registro=dict(reg, id=id1 + 'b', detalle='Segunda ingesta')); ok('la segunda ingesta vuelve a poner la cuenta', espera(lambda: bit().count('Cuenta famhipo para las') == 2, 90)); registrar(accion='editar', id=id1 + 'b'); ok('si se anula, se saca', espera(lambda: 'Cuenta famhipo cancelada' in bit(), 90))
+cfg('--es crono comer --ei seg 12'); time.sleep(2); cfg('--es crono hipo15 --ei seg 10'); espera(lambda: 'ALARMA hipo15' in bit(), 40, 1); time.sleep(4); ok('dos a la vez: manda la HIPO y la otra espera', 'ya sonaba hipo15' in bit(), bit().split('\n')[:3]); cfg('--ez atender true'); ok('y suena al minuto', espera(lambda: re.search('ALARMA comer · sonido', bit()), 90)); time.sleep(2); foto('23-comer')
+if not CORTA: ok('sin atender, vuelve a los 3 minutos', espera(lambda: len(re.findall('ALARMA comer · sonido', bit())) >= 2, 290))
+tocar('Entendido'); cfg('--ez atender true'); sh('input keyevent 224; locksettings clear --old 1234'); sh('wm dismiss-keyguard')
+if not CORTA:
+    cfg('--es crono grasa --ei seg 150'); sh('locksettings set-pin 1234'); adb('reboot'); time.sleep(15); adb('wait-for-device'); arranco(); adb('root'); time.sleep(4); adb('wait-for-device'); adb('reverse', 'tcp:8099', 'tcp:8099')
+    ok('una cuenta puesta sobrevive al reinicio, sin desbloquear', espera(lambda: 'ALARMA grasa' in bit(), 240)); time.sleep(3); ok('se oye', sonando()); foto('24-grasa-reinicio'); cfg('--ez atender true'); sh('input keyevent 82'); time.sleep(1); sh('input text 1234; input keyevent 66'); time.sleep(10); sh('locksettings clear --old 1234')
+print('--- el celular principal'); midosis(); espera(lambda: js('!!window.__midosisNativo'), 60); time.sleep(2); ok('cambia a principal', conectar('Juane', 'pruebaP', 'principal'), jsi("document.getElementById('mu-msg').textContent")); time.sleep(2)
+clic('bot-open'); time.sleep(3); foto('25-voz'); print('   micrófono:', jsi("document.getElementById('bot-st').textContent")); jsi("(()=>{document.getElementById('bot-mic').classList.contains('on')&&document.getElementById('bot-mic').click()})()"); time.sleep(4)
+jsi("(()=>{const e=document.getElementById('bot-in');e.disabled=false;e.value='fútbol fuerte una hora';e.dispatchEvent(new Event('input'));document.getElementById('bot-send').click()})()"); time.sleep(1); foto('26-deporte'); clic('bot-ok'); ok('DEPORTE por comando llega a la planilla', espera(lambda: any(x['tipo'] == 'deporte' and x['detalle'] == 'FÚTBOL · esfuerzo Fuerte · 60 min' for x in registros()), 15), registros()[-1:]); clic('colok-home')
+clic('tab-dosis'); clic('row-humor'); time.sleep(1); sh('input keyevent 4'); ok('Atrás vuelve al inicio', espera(lambda: js(ve('view-home')), 6, 1)); sh('input keyevent 4'); time.sleep(2); ok('y en el inicio deja MIDOSIS atrás', 'midosis' not in resumida(), resumida()[:120])
+midosis(); ok('y vuelve donde estaba', jsi(ve('view-home'))); cfg('--ez olvidar true'); poner(v=63, tr='baja45'); ok('baja con MIDOSIS a la vista: suena y muestra el cartel', espera(lambda: sonando() and js(ve('ov-glu')), 100, 1), bit().split('\n')[:2]); time.sleep(1); foto('27-baja-midosis')
+clic('go-hipo'); ok('Empezar HIPO la calla', espera(lambda: not sonando(), 8, 1)); ok('y abre la pantalla con la lectura', jsi("document.getElementById('h-gl').value") == '63', jsi("document.getElementById('h-gl').value")); clic('h-ok'); ok('la cuenta de 15 minutos queda en el teléfono', espera(lambda: bit().count('Cuenta hipo15 para las') >= 2, 8)); ok('y la HIPO en la planilla', espera(lambda: registros()[-1]['tipo'] == 'hipo', 10)); time.sleep(1); foto('28-cuenta')
+jsi("localStorage.removeItem('midosis-hipo-v1');location.reload()"); time.sleep(8); ok('sin la cuenta en la página, se saca del teléfono', espera(lambda: 'Cuenta hipo15 cancelada' in bit(), 15))
+poner(v=120, tr='estable'); jsi("document.getElementById('eat-fcam').click()"); time.sleep(5); foto('29-camara'); ok('abre la cámara', re.search('camera', resumida(), re.I), resumida()[:160]); sh('input keyevent 4'); time.sleep(2); midosis(); ok('y volver sin foto no rompe nada', jsi('!!window.__midosisNativo'))
+sh('svc wifi disable; svc data disable'); sh(f'am force-stop {P}'); time.sleep(3); midosis(); ok('sin internet también abre', espera(lambda: js('!!window.__midosisNativo'), 60), bit().split('\n')[:3]); time.sleep(2); foto('30-sin-internet'); ok('y se acuerda de todo', jsi("JSON.parse(localStorage.getItem('midosis-sync-v1')).rol") == 'principal'); sh('svc wifi enable; svc data enable')
 open(f'{S}/bitacora.txt', 'w').write(bit()); open(f'{S}/logcat.txt', 'w').write('\n'.join(l for l in adb('logcat', '-d').stdout.split('\n') if re.search(r'GUARDIAN|midosis|AndroidRuntime', l))[-60000:])
 ok('sin caídas', 'FATAL EXCEPTION' not in open(f'{S}/logcat.txt').read())
 m = [n for c, n in R if not c]; print(f'\nAPI {sdk}: {len(R) - len(m)} OK, {len(m)} MAL'); [print('  MAL:', x) for x in m]; sys.exit(1 if m else 0)

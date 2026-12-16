@@ -17,6 +17,15 @@ class Datos private constructor(c: Context) {
 
     var url: String get() = s.getString("url", "")!!; set(v) = put("url", v)
     var clave: String get() = s.getString("clave", "")!!; set(v) = put("clave", v)
+    /** principal, familia o vacío (todavía no se abrió MIDOSIS en esta app) */
+    var rol: String get() = s.getString("rol", "")!!; set(v) = put("rol", v)
+    /** Hora del último aviso de registro que se mostró (hora de la planilla) */
+    var avisoT: Long get() = s.getLong("avisoT", 0); set(v) { s.edit().putLong("avisoT", v).commit() }
+    /** Cuentas regresivas puestas, y las últimas que sonaron (ver Cronos) */
+    var cronos: String get() = s.getString("cronos", "{}")!!; set(v) { s.edit().putString("cronos", v).commit() }
+    var cronosUlt: String get() = s.getString("cronosUlt", "{}")!!; set(v) { s.edit().putString("cronosUlt", v).commit() }
+    /** Solo en las pruebas: no ir a internet a buscar la página */
+    var soloCopia: Boolean get() = s.getBoolean("soloCopia", false); set(v) { s.edit().putBoolean("soloCopia", v).apply() }
     val conectado get() = url.isNotEmpty() && clave.isNotEmpty()
 
     /** Diferencia entre la hora de la planilla y la del celular. */

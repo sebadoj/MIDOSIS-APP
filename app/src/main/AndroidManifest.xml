@@ -13,21 +13,32 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <queries>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+    </queries>
+
     <application
         android:name=".App"
         android:allowBackup="false"
         android:directBootAware="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="MIDOSIS Guardián"
+        android:label="MIDOSIS"
         android:supportsRtl="false"
         android:theme="@style/Tema">
 
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity android:name=".AjustesActivity" android:exported="false" android:label="Ajustes de MIDOSIS" android:parentActivityName=".MainActivity" />
 
         <activity
             android:name=".AlarmaActivity"
@@ -46,6 +57,8 @@
         </service>
 
         <receiver android:name=".Latido" android:directBootAware="true" android:exported="false" />
+        <receiver android:name=".Crono" android:directBootAware="true" android:exported="false" />
+        <provider android:name=".Fotos" android:authorities="uy.midosis.guardian.fotos" android:exported="false" android:grantUriPermissions="true" />
         <receiver android:name=".Arranque" android:directBootAware="true" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
