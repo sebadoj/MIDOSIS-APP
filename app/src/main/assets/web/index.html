@@ -113,6 +113,25 @@ body.nativo .no-nativo{display:none!important}
 #ov-mudar .sheet{gap:14px}
 .mudar-q{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .mudar-q .cara .em{font-size:32px}
+/* ===== v26 · unidades aplicadas, hora y registros cargados después ===== */
+.apl{border:1.5px solid var(--line);border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.apl[hidden]{display:none}
+.apl-f{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.apl-f>b{font-size:17px;flex:1;min-width:0}
+.apl-f small{display:block;font-size:13px;font-weight:600;color:var(--muted)}
+.paso{display:flex;align-items:center;gap:6px}
+.paso button{appearance:none;width:48px;height:48px;border-radius:16px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:700 26px/1 var(--font-body);cursor:pointer;touch-action:manipulation}
+.paso button:disabled{opacity:.35}
+.paso button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.paso output{min-width:44px;text-align:center;font:700 26px/1 var(--font-num);font-variant-numeric:tabular-nums}
+.apl .hora-in{width:150px;text-align:center;font-size:18px}
+.dose.otra{outline:2.5px solid var(--warn,#b4600a);outline-offset:-2px}
+.ta-tipos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ta-cuando{display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
+.ta-cuando label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)}
+.ta-cuando .num-in{width:100%;text-align:center;font-size:17px}
+#view-tarde .card>*+*{margin-top:16px}
+.reg-falto{margin:12px 0}
 </style>
 <style>
 /* Layout: una columna. Inicio (comidas + tablas) o pantalla de comida con título grande. Avisos y resultado como capas encima. */
@@ -1116,7 +1135,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
         <button class="chip fx" type="button" id="nat-aj">Sonidos, permisos y diagnóstico</button>
         <button class="chip fx" type="button" id="nat-quien">Quién usa este celular</button>
       </div>
-      <p class="hint bad" id="nat-script" hidden>Para recibir acá los avisos de cada registro falta instalar en la planilla el script de la versión 25.</p>
+      <p class="hint bad" id="nat-script" hidden>Para recibir acá los avisos de cada registro falta instalar en la planilla el script de la versión 26.</p>
     </div>
 
     <div class="group" id="grp-sync">
@@ -1296,6 +1315,11 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
         <button class="mealrow fx" type="button" id="row-dep" data-meal="deporte">
           <span class="tile"><svg class="ico" aria-hidden="true"><use href="#i-run"/></svg></span>
           <span class="txt"><b>Deporte</b><span>Qué hiciste y con cuánto esfuerzo</span></span>
+          <svg class="ico" aria-hidden="true" style="color:var(--muted)"><use href="#i-chev"/></svg>
+        </button>
+        <button class="mealrow fx" type="button" id="row-tarde" data-meal="lectura">
+          <span class="tile"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg></span>
+          <span class="txt"><b>Cargar uno que faltó</b><span>Con su día y su hora</span></span>
           <svg class="ico" aria-hidden="true" style="color:var(--muted)"><use href="#i-chev"/></svg>
         </button>
         <button class="mealrow fx" type="button" id="row-humor" data-meal="humor">
@@ -1530,8 +1554,62 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
         <button class="btn fx" type="button" id="reg-next" aria-label="Día siguiente"><svg class="ico" aria-hidden="true"><use href="#i-chev"/></svg></button>
       </div>
       <p class="hint" id="reg-sum"></p>
+      <button class="btn block fx reg-falto" type="button" id="reg-falto" style="font-size:16px;padding:13px">+ Cargar uno que faltó</button>
       <div id="hist-list"></div>
       <p class="hint" id="reg-msg" role="status"></p>
+    </section>
+  </div>
+
+  <!-- v26 · CARGAR UNO QUE FALTÓ -->
+  <div class="view" id="view-tarde" data-meal="lectura" hidden>
+    <section class="card" aria-label="Cargar uno que faltó">
+      <button class="btn back fx" id="ta-back" type="button"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg>Volver</button>
+      <div class="bigtitle">
+        <span class="tile"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg></span>
+        <div class="mask"><h2>Cargar uno que faltó</h2></div>
+      </div>
+      <p class="hint">Para anotar algo que ya pasó. Acá MIDOSIS no calcula ninguna dosis: poné lo que de verdad te aplicaste.</p>
+      <div class="ta-tipos" id="ta-tipos" role="group" aria-label="Qué querés cargar"></div>
+      <div id="ta-resto" class="group" style="gap:16px" hidden>
+        <div class="ta-cuando">
+          <label>Día<input class="num-in" id="ta-fecha" type="date"></label>
+          <label>Hora<input class="num-in" id="ta-hora" type="time"></label>
+        </div>
+        <div class="ta-tipos" id="ta-comida" role="group" aria-label="Qué comida"></div>
+        <div id="ta-gly">
+          <div class="gly">
+            <label class="label" for="ta-gl">Glicemia a esa hora</label>
+            <div class="gly-row">
+              <svg class="ico" aria-hidden="true"><use href="#i-drop"/></svg>
+              <input id="ta-gl" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="---" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <span class="unit">mg/dL</span>
+            </div>
+          </div>
+          <p class="hint" id="ta-sens" role="status"></p>
+          <div id="ta-trend"></div>
+        </div>
+        <div class="gly" id="ta-desc-box">
+          <label class="label" for="ta-desc" id="ta-desc-l">¿Qué comiste?</label>
+          <textarea class="txt-area" id="ta-desc" maxlength="200" rows="2"></textarea>
+        </div>
+        <div id="ta-plato-box">
+          <div id="ta-plate"></div>
+          <div class="gly">
+            <label class="label" for="ta-ch">Carbohidratos</label>
+            <div class="gly-row">
+              <svg class="ico" aria-hidden="true"><use href="#i-apple"/></svg>
+              <input id="ta-ch" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="---" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <span class="unit">g CH</span>
+            </div>
+          </div>
+        </div>
+        <div class="apl" id="ta-dosis"></div>
+        <div class="group" id="ta-dep"><div class="deps" id="ta-dep-t" role="group" aria-label="Deporte"></div><div class="caras cinco" id="ta-dep-e" role="group" aria-label="Esfuerzo"></div>
+          <div class="lowrow"><label for="ta-dep-m">Cuántos minutos (opcional)</label><input class="num-in" id="ta-dep-m" type="text" inputmode="numeric" maxlength="3"></div></div>
+        <div class="caras" id="ta-hum" role="group" aria-label="Humor"></div>
+        <p class="hint bad" id="ta-msg" role="alert"></p>
+        <button class="btn primary block fx" id="ta-ok" type="button">Guardar registro</button>
+      </div>
     </section>
   </div>
 
@@ -1643,8 +1721,15 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
       <div class="dose" id="d-rapi"><span class="num"><b id="v-rapi">0</b><small>U</small></span><span class="det" id="t-rapi"></span></div>
     </div>
     <div class="grasa-split" id="res-grasa" hidden></div>
+    <div id="res-dif" class="msgs" hidden></div>
     <div id="res-alerts" class="msgs"></div>
     <div id="res-actions">
+      <button class="btn block fx" id="res-otra" type="button" style="font-size:16px;padding:13px;margin-bottom:12px">Cambiar unidades u hora</button>
+      <div class="apl" id="res-apl" style="margin-bottom:12px" hidden>
+        <div class="group" id="res-pasos"></div>
+        <div class="apl-f"><b>Hora<small>Si fue hace un rato, cambiala</small></b><input class="num-in hora-in" id="res-hora" type="time" aria-label="Hora en que te inyectaste"></div>
+        <p class="hint" id="res-hmsg" role="status"></p>
+      </div>
       <div class="confirm-wrap">
         <button class="confirm fx" id="btn-confirm" type="button" aria-label="Ya me inyecté">
           <span class="lbl">Ya me inyecté</span>
@@ -1928,6 +2013,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
       </div>
     </div>
     <div id="g2-trend"></div>
+    <div class="apl" id="g2-apl"></div>
     <div id="g2-alerts" class="msgs"></div>
     <div class="actions">
       <button class="btn fx" id="g2-skip" type="button">No la apliqué</button>
@@ -2001,8 +2087,8 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   var $ = function(id){return document.getElementById(id)};
   var root = document.documentElement;
   var body = document.body;
-  var APP_VERSION = '25';
-  var APP_DATE = '20261216';
+  var APP_VERSION = '26';
+  var APP_DATE = '20261217';
   var KEY = 'midosis-ajustes-v4';     // v10: carbohidratos + escala nueva de corrección
   var V3KEY = 'mi2sis-ajustes-v3';
   var OLDKEY = 'mi2sis-ajustes-v2';
@@ -2796,7 +2882,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     }, 600);
   }
   // v14: menú DOSIS / REGISTRO / COMIDAS / DATOS / SISTEMA. Dentro de una comida, HIPO, colación o corrección no se ve.
-  var VIEWS = ['view-sensor','view-home','view-meal','view-hipo','view-col','view-corr','view-lect','view-humor','view-dep','view-registro','view-comidas','view-datos','view-sistema'];
+  var VIEWS = ['view-sensor','view-home','view-meal','view-hipo','view-col','view-corr','view-lect','view-humor','view-dep','view-tarde','view-registro','view-comidas','view-datos','view-sistema'];
   var MENU = ['view-sensor','view-home','view-registro','view-comidas','view-datos','view-sistema'];
   var viewNow = 'view-home';
   function swapView(id){
@@ -2948,7 +3034,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     // v17: si lo completó el asistente, se avisa; y si Juane dijo otras unidades de RAPI, se muestran las dos
     if(botCtx && botCtx.meal === result.meal && Date.now() - botCtx.at < 30 * 60000){
       var uAhora = result.grasa ? result.grasa.ahora : rapi;
-      if(botCtx.rapiDicha >= 0 && botCtx.rapiDicha !== uAhora) addAlert('crit', 'Dijiste ' + botCtx.rapiDicha + ' U de RAPI, pero según tus reglas corresponden ' + uAhora + ' U. Revisá antes de inyectarte: se registra lo que calcula MIDOSIS.');
+      if(botCtx.rapiDicha >= 0 && botCtx.rapiDicha !== uAhora) addAlert('crit', 'Dijiste ' + botCtx.rapiDicha + ' U de RAPI, pero según tus reglas corresponden ' + uAhora + ' U. Revisá antes de inyectarte. Si igual te ponés otra cantidad, cambiala en “Cambiar unidades u hora”.');
       addAlert('bot', 'Completado por el asistente: “' + botCtx.texto + '”. Revisá los datos antes de confirmar.');
     }
     if(g < state.low){
@@ -2974,10 +3060,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     var btn = $('btn-confirm');
     btn.classList.remove('go');
     btn.disabled = false;
-    var ahoraU = gz ? gz.ahora : rapi;
-    var lblTxt = (d.nph + ahoraU === 0) ? (d.ch ? 'Registrar comida' : 'Entendido') : 'Ya me inyecté';
-    btn.querySelector('.lbl').textContent = lblTxt;
-    btn.setAttribute('aria-label', lblTxt);
+    armarApl();
     $('res-actions').hidden = false;
     $('res-done').hidden = true;
     showOv($('ov-result'), btn);
@@ -2998,48 +3081,101 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     setTimeout(function(){ el.focus(); el.select(); }, 50);
   });
 
+  /* ---------- v26 · Lo que de verdad se aplica ----------
+     MIDOSIS recomienda con sus reglas (eso no cambia). Acá se puede anotar otra cantidad, o que fue hace un rato.
+     Se registra lo aplicado, y en el detalle queda cuánto había recomendado. */
+  var MAX_U = 50;
+  function paso(val, alCambiar, nombre){ // − número +
+    var d = document.createElement('div'), v = val; d.className = 'paso'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', nombre);
+    function boton(t, n, dec){ var b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-label', n + ' ' + nombre); b.addEventListener('click', function(){ v = Math.max(0, Math.min(MAX_U, v + dec)); pintar(); alCambiar(v); }); return b; }
+    var menos = boton('−', 'Menos', -1), mas = boton('+', 'Más', 1), o = document.createElement('output');
+    function pintar(){ o.textContent = v; menos.disabled = v <= 0; mas.disabled = v >= MAX_U; }
+    d.appendChild(menos); d.appendChild(o); d.appendChild(mas); pintar();
+    d.poner = function(x){ v = x; pintar(); }; d.leer = function(){ return v; };
+    return d;
+  }
+  function filaApl(box, tit, sub, p){ var f = document.createElement('div'), b = document.createElement('b'); f.className = 'apl-f'; b.textContent = tit; if(sub){ var s = document.createElement('small'); s.textContent = sub; b.appendChild(s); } f.appendChild(b); f.appendChild(p); box.appendChild(f); return f; }
+  function repartir(u, corr, soloCorr){ var c = soloCorr ? u : Math.min(corr, u); return {corr:c, bolo:u - c}; } // la corrección va primero, como siempre
+  // Hora elegida en la pantalla de la dosis: hoy y hasta 2 horas atrás. null = ahora
+  function resHora(){
+    var h = $('res-hora').value; if(!result || !result.tocoHora || h === nowStr()) return null;
+    var t = /^\d{2}:\d{2}$/.test(h) ? tsReg({fecha:todayKey(), hora:h}) : null;
+    if(t === null || t > Date.now()) return {err:'Esa hora todavía no llegó.'};
+    if(Date.now() - t > GRASA_MS) return {err:'Si fue hace más de 2 horas, cargalo en REGISTRO → Cargar uno que faltó.'};
+    return {h:h, t:t};
+  }
+  function pintarApl(){
+    var r = result, d = MEALS[r.meal], hr = resHora();
+    $('v-rapi').textContent = r.aplR; $('v-nph').textContent = r.aplN;
+    $('d-rapi').classList.toggle('zero', r.aplR === 0); $('d-nph').classList.toggle('zero', r.aplN === 0);
+    $('d-rapi').classList.toggle('otra', r.aplR !== r.recR); $('d-nph').classList.toggle('otra', r.aplN !== r.recN);
+    if(r.detR === undefined){ r.detR = $('t-rapi').textContent; r.detN = $('t-nph').textContent; }
+    $('t-rapi').textContent = r.aplR !== r.recR ? 'Recomendada: ' + r.recR + ' U' : r.detR; $('t-nph').textContent = r.aplN !== r.recN ? 'Recomendada: ' + r.recN + ' U' : r.detN;
+    var difs = []; if(r.aplR !== r.recR) difs.push('RAPI: MIDOSIS recomienda ' + r.recR + ' U y vas a registrar ' + r.aplR + ' U.'); if(r.aplN !== r.recN) difs.push('NPH: MIDOSIS recomienda ' + r.recN + ' U y vas a registrar ' + r.aplN + ' U.');
+    if(difs.length && r.grasa && r.aplR !== r.recR) difs.push('La segunda dosis sigue siendo de ' + r.grasa.despues + ' U: a la hora de ponértela también la podés cambiar.');
+    var m = $('res-dif'); m.hidden = !difs.length; m.className = 'msgs'; m.innerHTML = ''; difs.forEach(function(t){ var e = document.createElement('div'); e.className = (r.aplR > r.recR || r.aplN > r.recN) ? 'crit' : ''; e.textContent = t; m.appendChild(e); });
+    $('res-title').textContent = difs.length ? 'Lo que vas a registrar' : 'Te tenés que inyectar';
+    var rh = $('res-hmsg'); rh.textContent = hr && hr.err ? hr.err : (hr ? 'Se registra a las ' + hr.h + '.' : '');
+    var btn = $('btn-confirm'), nada = r.aplN + r.aplR === 0, t = nada ? (d.ch ? 'Registrar comida' : (r.recN + r.recR > 0 ? 'No me inyecté' : 'Entendido')) : 'Ya me inyecté';
+    btn.querySelector('.lbl').textContent = t; btn.setAttribute('aria-label', t); btn.disabled = !!(hr && hr.err);
+  }
+  function armarApl(){ // al mostrar el resultado: arranca en lo recomendado
+    var r = result, d = MEALS[r.meal], box = $('res-pasos'); box.innerHTML = '';
+    r.recR = r.aplR = r.grasa ? r.grasa.ahora : r.rapi; r.recN = r.aplN = r.nph; r.tocoHora = false;
+    if(!d.soloBase) r.pR = filaApl(box, 'RAPI', 'Recomendada: ' + r.recR + ' U', paso(r.recR, function(v){ r.aplR = v; pintarApl(); }, 'RAPI')).lastChild;
+    if(d.nph > 0 || d.soloBase) filaApl(box, 'NPH', 'Recomendada: ' + r.recN + ' U', paso(r.recN, function(v){ r.aplN = v; pintarApl(); }, 'NPH'));
+    $('res-hora').value = nowStr(); $('res-apl').hidden = true; $('res-otra').hidden = false; pintarApl();
+  }
+  $('res-otra').addEventListener('click', function(){ $('res-apl').hidden = false; this.hidden = true; try{ $('res-apl').scrollIntoView({block:'nearest', behavior:'smooth'}); }catch(e){} });
+  $('res-hora').addEventListener('input', function(){ if(result){ result.tocoHora = true; pintarApl(); } });
+  function textoApl(r){ var t = []; if(r.aplR !== r.recR) t.push('RAPI ' + r.recR + ' U'); if(r.aplN !== r.recN) t.push('NPH ' + r.recN + ' U'); return t.length ? 'MIDOSIS había recomendado ' + t.join(' y ') : ''; }
+
   // Confirmar inyección: el botón gira y se vuelve un círculo con un tilde dibujado
   $('btn-confirm').addEventListener('click', function(){
     var btn = this;
     if(btn.classList.contains('go') || !result) return;
     var gz = result.grasa;
-    var ahoraU = gz ? gz.ahora : result.rapi;
+    var hr = resHora(); if(hr && hr.err) return;
+    var ahoraU = result.aplR, nphU = result.aplN, base = hr ? hr.t : Date.now(), dApl = textoApl(result);
     // Nada que inyectar: la corrección no se registra; una comida sí (para que conste qué comió)
-    if(result.nph + ahoraU === 0 && !MEALS[result.meal].ch && !gz){ hideOv($('ov-result')); swapView('view-home'); return; }
+    if(nphU + ahoraU === 0 && !MEALS[result.meal].ch && !gz){ hideOv($('ov-result')); swapView('view-home'); return; }
     btn.classList.add('go');
     btn.disabled = true;
     ensureToday();
-    var horaReg = nowStr();
+    var horaReg = hr ? hr.h : nowStr();
     var rec;
     if(gz){
       // Primera parte (70 %): la corrección va primero y el resto es la RAPI por carbohidratos
-      var corr1 = Math.min(result.corr, gz.ahora), bolo1 = gz.ahora - corr1;
-      var fin = Date.now() + GRASA_MS;
-      log.items[result.meal] = {t:horaReg, nph:result.nph, rapi:gz.ahora, off:offHours};
+      // Si se aplicó otra cantidad, la segunda dosis queda como se había calculado
+      var corr1 = Math.min(result.corr, gz.ahora), bolo1 = gz.ahora - corr1, ap = repartir(ahoraU, result.corr, false);
+      var fin = base + GRASA_MS;
+      log.items[result.meal] = {t:horaReg, nph:nphU, rapi:ahoraU, off:offHours};
       saveLog();
       rec = newRec({tipo:'dosis', hora:horaReg, momento:MEALS[result.meal].name, meal:result.meal, glicemia:result.g, tendencia:result.tr, ch:result.ch,
-                    nph:result.nph, bolo:bolo1, correccion:corr1, rapi:gz.ahora, fueraHorario:offHours, comida:result.comida, foto:result.foto,
+                    nph:nphU, bolo:ap.bolo, correccion:ap.corr, rapi:ahoraU, fueraHorario:offHours, comida:result.comida, foto:result.foto,
                     grasa:{fin:fin, u:gz.despues}, origenG:result.origenG,
-                    detalle:'Alta en grasa: ' + gz.ahora + ' U ahora (70 % de ' + gz.total + ' U) y ' + gz.despues + ' U a las ' + hhmm(fin) + (textoTend(result.tend, result.tendSen) ? ' · ' + textoTend(result.tend, result.tendSen) : '')});
-      startGrasa({end:fin, meal:result.meal, momento:MEALS[result.meal].name, hora:horaReg, u:gz.despues, total:gz.total,
+                    detalle:'Alta en grasa: ' + gz.ahora + ' U ahora (70 % de ' + gz.total + ' U) y ' + gz.despues + ' U a las ' + hhmm(fin) + (textoTend(result.tend, result.tendSen) ? ' · ' + textoTend(result.tend, result.tendSen) : '') + (dApl ? ' · ' + dApl : '')});
+      startGrasa({end:fin, meal:result.meal, momento:MEALS[result.meal].name, hora:horaReg, u:gz.despues, total:gz.total, ap1:ahoraU,
                   bolo2:result.bolo - bolo1, corr2:result.corr - corr1, rid:rec.id});
     } else {
-      log.items[result.meal] = {t:horaReg, nph:result.nph, rapi:result.rapi, off:offHours};
+      log.items[result.meal] = {t:horaReg, nph:nphU, rapi:ahoraU, off:offHours};
       saveLog();
-      rec = addRecord(result, horaReg);
+      var p1 = ahoraU === result.recR ? {bolo:result.bolo, corr:result.corr} : repartir(ahoraU, result.corr, !!MEALS[result.meal].soloCorr);
+      rec = addRecord(Object.assign({}, result, {nph:nphU, rapi:ahoraU, bolo:p1.bolo, corr:p1.corr, apl:dApl}), horaReg);
     }
     if(result.foto) guardarFoto(rec, result.foto);
     syncStatus(rec, $('done-sync'), true);
     renderHist();
     var conCuenta = needsTimer({meal:result.meal, rapi:ahoraU});
     if(conCuenta || gz){ unlockAudio(); askNotif(); }
-    if(conCuenta) startTimer(result.meal, rec.id);
+    if(conCuenta && base + TIMER_MS <= Date.now() + 5000) conCuenta = false; // fue hace más de 15 minutos: ya puede comer
+    if(conCuenta) startTimer(result.meal, rec.id, base);
     $('btn-home').textContent = conCuenta ? 'Ver cuenta regresiva' : 'Volver al inicio';
     setTimeout(function(){
       $('res-actions').hidden = true;
-      $('done-sub').textContent = MEALS[result.meal].name + ' a las ' + horaReg + (result.ch !== null ? ' · ' + result.ch + ' g CH' : '') + ' · NPH ' + result.nph + ' U · RAPI ' + ahoraU + ' U';
-      if(gz) $('done-sub').textContent += ' · Segunda dosis: ' + gz.despues + ' U a las ' + hhmm(gtimer ? gtimer.end : Date.now() + GRASA_MS);
-      if(conCuenta) $('done-sub').textContent += ' · A comer en 15 minutos';
+      $('done-sub').textContent = MEALS[result.meal].name + ' a las ' + horaReg + (result.ch !== null ? ' · ' + result.ch + ' g CH' : '') + ' · NPH ' + nphU + ' U · RAPI ' + ahoraU + ' U';
+      if(gz) $('done-sub').textContent += ' · Segunda dosis: ' + gz.despues + ' U a las ' + hhmm(gtimer ? gtimer.end : base + GRASA_MS);
+      if(conCuenta) $('done-sub').textContent += ' · A comer ' + (hr ? 'a las ' + hhmm(base + TIMER_MS) : 'en 15 minutos');
       $('res-done').hidden = false;
       $('btn-home').focus();
       if(conCuenta) setTimeout(function(){ if(!$('ov-result').hidden && timer) $('btn-home').click(); }, 2600);
@@ -3160,8 +3296,8 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     }catch(e){}
   }
 
-  function startTimer(meal, rid){
-    timer = {end: Date.now() + TIMER_MS, meal: meal, rid: rid || ''};
+  function startTimer(meal, rid, desde){
+    timer = {end: (desde || Date.now()) + TIMER_MS, meal: meal, rid: rid || ''};
     saveTimer();
     requestWake();
     runTick();
@@ -3469,13 +3605,17 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   }
   function showGTimer(){ if(!gtimer) return; $('ov-gtimer').hidden = false; syncModal(); updGrasa(); }
   var g2Adj = 0, g2Sen = 0, g2Tr = '';
-  function g2U(){ return gtimer ? Math.max(0, gtimer.u + g2Adj) : 0; }
+  function g2Rec(){ return gtimer ? Math.max(0, gtimer.u + g2Adj) : 0; }
+  var g2Apl = null, g2P = null; // v26: lo que se aplica, si cambia lo recomendado
+  function g2U(){ return g2Apl === null ? g2Rec() : g2Apl; }
   function paintG2(){
     var al = $('g2-alerts'); al.innerHTML = '';
     function add(cls, txt){ var a = document.createElement('div'); if(cls) a.className = cls; a.textContent = txt; al.appendChild(a); }
     var g = readGly($('g2-gl'));
     if(g !== null && g < state.low) add('crit', 'Glicemia baja (menos de ' + state.low + ' mg/dL). Tratá la hipoglucemia primero y consultá a tu médico antes de inyectarte.');
     if(g2Sen) add('', textoTend(g2Adj, g2Sen) + (g2Adj ? '' : ' la unidad') + '.');
+    if(g2U() !== g2Rec()) add(g2U() > g2Rec() ? 'crit' : '', 'MIDOSIS recomienda ' + g2Rec() + ' U y vas a registrar ' + g2U() + ' U.');
+    $('d-g2').classList.toggle('otra', g2U() !== g2Rec()); if(g2P) g2P.poner(g2U()); $('g2-ok').disabled = g2U() === 0;
     al.hidden = !al.children.length;
     if(gtimer){ $('v-g2').textContent = g2U(); $('d-g2').classList.toggle('zero', g2U() === 0); }
   }
@@ -3483,7 +3623,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   function g2Tendencia(){
     var tr = g2Trend.get();
     if(tr === g2Tr) return;
-    g2Tr = tr; g2Adj = 0; g2Sen = 0;
+    g2Tr = tr; g2Adj = 0; g2Sen = 0; g2Apl = null;
     if(!gtimer || !tr){ paintG2(); return; }
     preguntarTendencia(tr, gtimer.u, true, function(adj, sen){ g2Adj = adj; g2Sen = sen; paintG2(); });
   }
@@ -3491,9 +3631,10 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     if(!gtimer) return;
     $('g2-meal').textContent = gtimer.momento + ' de las ' + gtimer.hora;
     $('v-g2').textContent = gtimer.u;
-    $('t-g2').textContent = 'Resto de ' + gtimer.total + ' U (la primera fue de ' + (gtimer.total - gtimer.u) + ' U)';
+    $('t-g2').textContent = (typeof gtimer.ap1 === 'number' && gtimer.ap1 !== gtimer.total - gtimer.u ? 'Calculado sobre ' : 'Resto de ') + gtimer.total + ' U (la primera fue de ' + (typeof gtimer.ap1 === 'number' ? gtimer.ap1 : gtimer.total - gtimer.u) + ' U)';
     $('g2-gl').value = ''; g2Trend.set(''); $('g2-msg').textContent = '';
-    g2Adj = 0; g2Sen = 0; g2Tr = '';
+    g2Adj = 0; g2Sen = 0; g2Tr = ''; g2Apl = null;
+    if(!g2P){ g2P = paso(0, function(v){ g2Apl = v === g2Rec() ? null : v; paintG2(); }, 'RAPI'); filaApl($('g2-apl'), 'RAPI que te ponés', 'Si es otra cantidad, cambiala', g2P); }
     var sk = $('g2-skip'); sk.classList.remove('arm'); sk.textContent = 'No la apliqué';
     paintG2();
     showOv($('ov-g2'), $('g2-ok'));
@@ -3506,10 +3647,11 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     var gt = gtimer; if(!gt) { hideOv($('ov-g2')); return; }
     if(gluVencida('g')) return;
     var g = readGly($('g2-gl')), tr = g2Trend.get();
-    var a2 = ajustarTend(gt.bolo2, gt.corr2, g2Adj), u2 = a2.bolo + a2.corr;
+    var a2 = ajustarTend(gt.bolo2, gt.corr2, g2Adj), u2 = g2U(), recG = g2Rec(); if(u2 === 0) return;
+    if(u2 !== recG){ var q2 = repartir(u2, a2.corr, false); a2 = {bolo:q2.bolo, corr:q2.corr}; }
     var rec = newRec({tipo:'dosis', momento:(gt.momento + ' · 2ª dosis (grasa)').slice(0, 40), meal:'', glicemia:g, tendencia:tr, ch:null,
                       nph:0, bolo:a2.bolo, correccion:a2.corr, rapi:u2, parte2:true, de:gt.rid, origenG:gluOrigen('g'),
-                      detalle:('Segunda parte por comida alta en grasa: ' + gt.momento + ' de las ' + gt.hora + ' (' + gt.total + ' U en total)' + (textoTend(g2Adj, g2Sen) ? ' · ' + textoTend(g2Adj, g2Sen) : '')).slice(0, 600)});
+                      detalle:('Segunda parte por comida alta en grasa: ' + gt.momento + ' de las ' + gt.hora + ' (' + gt.total + ' U en total)' + (u2 !== recG ? ' · MIDOSIS había recomendado RAPI ' + recG + ' U' : '') + (textoTend(g2Adj, g2Sen) ? ' · ' + textoTend(g2Adj, g2Sen) : '')).slice(0, 600)});
     endGrasa(false);
     hideOv($('ov-g2'));
     renderHist();
@@ -3756,7 +3898,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   }
   function famHipoCheck(){
     if(sync.rol !== 'familia' || !remote){ famH = null; updFam(); return; }
-    var hs = (remote.registros || []).filter(function(r){ return r.tipo === 'hipo' && !r.anulado && idMs(r.id); })
+    var hs = (remote.registros || []).filter(function(r){ return r.tipo === 'hipo' && !r.anulado && idMs(r.id) && !/^Cargado después/.test(r.detalle); })
       .sort(function(a, b){ return idMs(a.id) - idMs(b.id); });
     var last = hs[hs.length - 1];
     var nuevo = null, ahora = Date.now();
@@ -3950,6 +4092,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   var SEMILLA = [{"id":"base-pan-molde","n":"Pan de molde o lactal (1 feta)","t":"u","b":1,"c":15,"g":"Panes y galletitas","f":"Nutricionista (plan de Juan)","gr":0.8,"fi":0.6},{"id":"base-galletas-arroz","n":"Galletas de arroz","t":"u","b":2,"c":15,"g":"Panes y galletitas","f":"Nutricionista (plan de Juan)","gr":0.5,"fi":0.8},{"id":"base-galletas-agua","n":"Galletas al agua o de salvado (chicas)","t":"u","b":5,"c":15,"g":"Panes y galletitas","f":"Nutricionista (plan de Juan)","gr":2.0,"fi":0.6},{"id":"base-grisines","n":"Grisines","t":"u","b":5,"c":15,"g":"Panes y galletitas","f":"Nutricionista (plan de Juan)","gr":2.0,"fi":0.6},{"id":"base-bizcochuelo-edulc","n":"Bizcochuelo con edulcorante (triángulo 11×10×5 cm)","t":"u","b":1,"c":15,"g":"Panes y galletitas","f":"Nutricionista (plan de Juan)","gr":3.0,"fi":0.3},{"id":"base-pan-flauta-g","n":"Pan flauta, felipe o marsellés (por gramos)","t":"g","b":100,"c":57,"g":"Panes y galletitas","f":"ARGENFOOD (UNLu) · revisar con la nutricionista","gr":1.5,"fi":2.5},{"id":"base-pan-flauta-reb","n":"Pan flauta (1 rebanada de 20 g)","t":"u","b":1,"c":11.4,"g":"Panes y galletitas","f":"ARGENFOOD + medidas de la UBA · revisar con la nutricionista","gr":0.3,"fi":0.5},{"id":"base-pan-hamburguesa","n":"Pan de hamburguesa, chivito o pancho (1 unidad)","t":"u","b":1,"c":30,"g":"Panes y galletitas","f":"Intercambios argentinos (Intramed) · revisar con la nutricionista","gr":2.5,"fi":1.2},{"id":"base-tostadas","n":"Tostadas de paquete","t":"g","b":30,"c":20,"g":"Panes y galletitas","f":"Guía Roche","gr":1.8,"fi":1.1},{"id":"base-galletitas-dulces","n":"Galletitas dulces secas (tipo María)","t":"g","b":30,"c":20,"g":"Panes y galletitas","f":"Guía Roche","gr":4.2,"fi":0.7},{"id":"base-galletitas-rellenas","n":"Galletitas rellenas","t":"g","b":30,"c":20,"g":"Panes y galletitas","f":"Guía Roche","gr":6.0,"fi":0.8},{"id":"base-medialuna-chica","n":"Medialuna chica","t":"u","b":1,"c":15,"g":"Panes y galletitas","f":"Intercambios argentinos (Intramed) · revisar con la nutricionista","gr":4.5,"fi":0.4},{"id":"base-croissant","n":"Croissant o medialuna grande (≈ 60 g)","t":"g","b":61,"c":35,"g":"Panes y galletitas","f":"Guía Roche","gr":12.8,"fi":1.1},{"id":"base-bizcochitos-grasa","n":"Bizcochitos de grasa","t":"u","b":2,"c":15,"g":"Panes y galletitas","f":"Intercambios argentinos (Intramed) · revisar con la nutricionista","gr":5.0,"fi":0.4},{"id":"base-factura","n":"Factura con dulce (1 unidad)","t":"u","b":1,"c":30,"g":"Panes y galletitas","f":"Intercambios argentinos (Intramed) · revisar con la nutricionista","gr":9.0,"fi":0.7},{"id":"base-bizcochuelo","n":"Bizcochuelo común sin relleno (1/16)","t":"u","b":1,"c":15,"g":"Panes y galletitas","f":"Intercambios argentinos (Intramed) · revisar con la nutricionista","gr":2.5,"fi":0.3},{"id":"base-panqueque","n":"Panqueque solo (chico, 15 cm)","t":"u","b":2,"c":15,"g":"Panes y galletitas","f":"Intercambios argentinos (Intramed) · revisar con la nutricionista","gr":3.5,"fi":0.4},{"id":"base-panqueque-avena","n":"Panqueque de avena (3 cucharadas de avena)","t":"u","b":1,"c":10,"g":"Panes y galletitas","f":"Nutricionista (plan de Juan)","gr":4.0,"fi":2.0},{"id":"base-copos","n":"Copos de maíz o cereal sin azúcar","t":"g","b":30,"c":20,"g":"Panes y galletitas","f":"Guía Roche","gr":0.3,"fi":0.9},{"id":"base-cereal-choco","n":"Cereal chocolatado (arroz inflado)","t":"g","b":30,"c":24,"g":"Panes y galletitas","f":"Guía Roche","gr":0.9,"fi":0.9},{"id":"base-granola","n":"Granola o muesli","t":"g","b":30,"c":20,"g":"Panes y galletitas","f":"Guía Roche","gr":2.7,"fi":2.1},{"id":"base-arroz","n":"Arroz blanco, parboiled o integral cocido","t":"g","b":140,"c":30,"g":"Cereales, pastas y papas","f":"Nutricionista (plan de Juan) (1 taza = 30 g; 1 taza ≈ 140 g, UBA)","gr":0.4,"fi":0.6},{"id":"base-fideos","n":"Fideos o tallarines cocidos","t":"g","b":70,"c":15,"g":"Cereales, pastas y papas","f":"Nutricionista (plan de Juan) (½ taza ≈ 70 g)","gr":0.6,"fi":1.3},{"id":"base-fideos-tuco","n":"Fideos con tuco (salsa de tomate)","t":"g","b":275,"c":47.5,"g":"Cereales, pastas y papas","f":"Guía Roche","gr":6.9,"fi":5.5},{"id":"base-noquis","n":"Ñoquis","t":"u","b":12,"c":15,"g":"Cereales, pastas y papas","f":"Nutricionista (¾ taza) e Intramed (12 unidades) · revisar con la nutricionista","gr":1.1,"fi":1.1},{"id":"base-pastas-rellenas","n":"Ravioles o capeletis","t":"u","b":10,"c":15,"g":"Cereales, pastas y papas","f":"Nutricionista (plan de Juan)","gr":4.2,"fi":1.1},{"id":"base-ravioles-g","n":"Ravioles cocidos (por gramos)","t":"g","b":200,"c":52,"g":"Cereales, pastas y papas","f":"Guía Roche","gr":10.0,"fi":3.6},{"id":"base-canelones","n":"Canelones con salsa blanca (3 ≈ 250 g)","t":"g","b":250,"c":27,"g":"Cereales, pastas y papas","f":"Guía Roche","gr":17.5,"fi":2.5},{"id":"base-polenta","n":"Polenta cocida","t":"g","b":100,"c":15,"g":"Cereales, pastas y papas","f":"Nutricionista (plan de Juan) (½ taza ≈ 100 g)","gr":0.4,"fi":1.0},{"id":"base-papa","n":"Papa hervida o al horno","t":"g","b":80,"c":15,"g":"Cereales, pastas y papas","f":"Nutricionista (plan de Juan)","gr":0.1,"fi":1.4},{"id":"base-pure","n":"Puré de papas","t":"g","b":100,"c":15,"g":"Cereales, pastas y papas","f":"Intercambios argentinos (½ taza ≈ 100 g) · revisar con la nutricionista","gr":4.0,"fi":1.5},{"id":"base-papas-fritas","n":"Papas fritas","t":"g","b":60,"c":20,"g":"Cereales, pastas y papas","f":"Guía Roche","gr":9.0,"fi":2.1},{"id":"base-boniato","n":"Boniato (1 mediano)","t":"u","b":1,"c":15,"g":"Cereales, pastas y papas","f":"Nutricionista (plan de Juan)","gr":0.2,"fi":3.9},{"id":"base-boniato-g","n":"Boniato hervido (por gramos)","t":"g","b":100,"c":21.7,"g":"Cereales, pastas y papas","f":"ARGENFOOD (UNLu) · revisar con la nutricionista","gr":0.1,"fi":3.0},{"id":"base-choclo","n":"Choclo en grano","t":"g","b":100,"c":15,"g":"Cereales, pastas y papas","f":"Nutricionista (plan de Juan)","gr":1.4,"fi":2.4},{"id":"base-lentejas","n":"Lentejas cocidas","t":"g","b":100,"c":15,"g":"Legumbres","f":"Nutricionista (plan de Juan)","gr":0.4,"fi":7.9},{"id":"base-porotos","n":"Porotos cocidos","t":"g","b":100,"c":15,"g":"Legumbres","f":"Nutricionista (plan de Juan)","gr":0.5,"fi":6.4},{"id":"base-garbanzos","n":"Garbanzos cocidos","t":"g","b":100,"c":15,"g":"Legumbres","f":"Nutricionista (plan de Juan)","gr":2.6,"fi":7.6},{"id":"base-leche","n":"Leche (1 ml ≈ 1 g)","t":"g","b":250,"c":15,"g":"Leche y yogur","f":"Nutricionista (plan de Juan)","gr":7.5,"fi":0.0},{"id":"base-chocolatada-light","n":"Leche chocolatada light (1 ml ≈ 1 g)","t":"g","b":250,"c":15,"g":"Leche y yogur","f":"Nutricionista (plan de Juan)","gr":2.5,"fi":1.2},{"id":"base-yogur-light","n":"Yogur light o sin azúcar (pote de 180 g)","t":"g","b":180,"c":15,"g":"Leche y yogur","f":"Nutricionista (plan de Juan)","gr":0.9,"fi":0.0},{"id":"base-yogur-natural","n":"Yogur natural sin azúcar","t":"g","b":125,"c":5,"g":"Leche y yogur","f":"Guía Roche","gr":4.1,"fi":0.0},{"id":"base-yogur-azucarado","n":"Yogur con azúcar o de sabores","t":"g","b":125,"c":15,"g":"Leche y yogur","f":"Guía Roche","gr":3.5,"fi":0.0},{"id":"base-postrecito","n":"Postrecito tipo petit suisse","t":"g","b":55,"c":10,"g":"Leche y yogur","f":"Guía Roche","gr":2.2,"fi":0.0},{"id":"base-flan","n":"Flan casero con azúcar","t":"g","b":125,"c":25,"g":"Dulces y postres","f":"Guía Roche","gr":5.6,"fi":0.0},{"id":"base-postre-vainilla","n":"Postre de vainilla con azúcar","t":"g","b":125,"c":25,"g":"Dulces y postres","f":"Guía Roche","gr":4.4,"fi":0.0},{"id":"base-arroz-leche","n":"Arroz con leche","t":"g","b":100,"c":12,"g":"Dulces y postres","f":"Intercambios argentinos (½ taza ≈ 100 g) · revisar con la nutricionista","gr":3.0,"fi":0.2},{"id":"base-helado-bocha","n":"Helado de crema (1 bocha ≈ ½ taza)","t":"u","b":1,"c":15,"g":"Dulces y postres","f":"Intercambios argentinos (Intramed) · revisar con la nutricionista","gr":6.5,"fi":0.2},{"id":"base-helado-copa","n":"Helado de crema (copa de 160 ml)","t":"u","b":1,"c":35,"g":"Dulces y postres","f":"Guía Roche","gr":10,"fi":0.3},{"id":"base-queso-horma","n":"Queso de horma (dambo, colonia)","t":"g","b":54,"c":0.8,"g":"Quesos, carnes y huevo","f":"Guía Roche","gr":15.1,"fi":0.0},{"id":"base-queso-sandwich","n":"Queso de sándwich (fetas)","t":"g","b":58,"c":2.2,"g":"Quesos, carnes y huevo","f":"Guía Roche","gr":12.8,"fi":0.0},{"id":"base-queso-blanco","n":"Queso blanco o ricota","t":"g","b":150,"c":5,"g":"Quesos, carnes y huevo","f":"Guía Roche","gr":12.0,"fi":0.0},{"id":"base-jamon","n":"Jamón cocido","t":"g","b":100,"c":3,"g":"Quesos, carnes y huevo","f":"Tabla UNICEN · revisar con la nutricionista","gr":6.0,"fi":0.0},{"id":"base-carne","n":"Carne vacuna (vacío, nalga, cuadril)","t":"g","b":100,"c":0,"g":"Quesos, carnes y huevo","f":"Nutricionista (plan de Juan) (no se cuenta)","gr":10.0,"fi":0.0},{"id":"base-pollo","n":"Pollo sin piel","t":"g","b":100,"c":0,"g":"Quesos, carnes y huevo","f":"Nutricionista (plan de Juan) (no se cuenta)","gr":4.0,"fi":0.0},{"id":"base-pescado","n":"Pescado (merluza, brótola, abadejo, salmón)","t":"g","b":100,"c":0,"g":"Quesos, carnes y huevo","f":"Nutricionista (plan de Juan) (no se cuenta)","gr":3.0,"fi":0.0},{"id":"base-huevo","n":"Huevo (1 unidad)","t":"u","b":1,"c":0.7,"g":"Quesos, carnes y huevo","f":"Tabla UNICEN (1,4 g cada 100 g; huevo ≈ 50 g) · revisar con la nutricionista","gr":5,"fi":0},{"id":"base-aceite","n":"Aceite de oliva o canola","t":"g","b":15,"c":0,"g":"Quesos, carnes y huevo","f":"Nutricionista (plan de Juan) (no se cuenta)","gr":15.0,"fi":0.0},{"id":"base-arvejas","n":"Arvejas","t":"g","b":100,"c":10,"g":"Verduras","f":"Nutricionista (plan de Juan)","gr":0.4,"fi":5.5},{"id":"base-zanahoria","n":"Zanahoria","t":"g","b":100,"c":10,"g":"Verduras","f":"Nutricionista (plan de Juan)","gr":0.2,"fi":2.8},{"id":"base-zapallo","n":"Zapallo cocido","t":"g","b":200,"c":10,"g":"Verduras","f":"Nutricionista (plan de Juan)","gr":0.2,"fi":3.0},{"id":"base-zapallitos","n":"Zapallitos","t":"g","b":200,"c":10,"g":"Verduras","f":"Nutricionista (plan de Juan)","gr":0.6,"fi":2.0},{"id":"base-esparragos","n":"Espárragos","t":"u","b":7,"c":10,"g":"Verduras","f":"Nutricionista (plan de Juan)","gr":0.2,"fi":2.0},{"id":"base-remolacha","n":"Remolacha cocida (1 mediana)","t":"u","b":1,"c":10,"g":"Verduras","f":"Nutricionista (plan de Juan)","gr":0.1,"fi":1.6},{"id":"base-brocoli","n":"Brócoli cocido","t":"g","b":300,"c":10,"g":"Verduras","f":"Nutricionista (plan de Juan) (2 tazas ≈ 300 g)","gr":1.2,"fi":9.9},{"id":"base-chauchas","n":"Chauchas cocidas (½ taza)","t":"u","b":1,"c":10,"g":"Verduras","f":"Nutricionista (plan de Juan)","gr":0.2,"fi":2.1},{"id":"base-chauchas-g","n":"Chauchas (por gramos)","t":"g","b":200,"c":10,"g":"Verduras","f":"Guía Roche","gr":0.4,"fi":6.4},{"id":"base-berenjena","n":"Berenjena (1 mediana)","t":"u","b":1,"c":10,"g":"Verduras","f":"Nutricionista (plan de Juan)","gr":0.5,"fi":7.5},{"id":"base-tomate","n":"Tomate (1 mediano)","t":"u","b":1,"c":10,"g":"Verduras","f":"Nutricionista (plan de Juan)","gr":0.2,"fi":1.4},{"id":"base-tomate-g","n":"Tomate (por gramos)","t":"g","b":300,"c":10,"g":"Verduras","f":"Guía Roche","gr":0.6,"fi":3.6},{"id":"base-acelga","n":"Acelga cruda","t":"g","b":100,"c":3.9,"g":"Verduras","f":"ARGENFOOD (UNLu) · revisar con la nutricionista","gr":0.2,"fi":1.6},{"id":"base-espinaca","n":"Espinaca hervida","t":"g","b":100,"c":0.7,"g":"Verduras","f":"ARGENFOOD (UNLu) · revisar con la nutricionista","gr":0.3,"fi":2.4},{"id":"base-coliflor","n":"Coliflor","t":"g","b":300,"c":10,"g":"Verduras","f":"Guía Roche","gr":0.9,"fi":6.9},{"id":"base-alcaucil","n":"Alcaucil","t":"g","b":300,"c":10,"g":"Verduras","f":"Guía Roche","gr":0.9,"fi":16.2},{"id":"base-ensalada-mixta","n":"Ensalada mixta (lechuga, tomate, cebolla)","t":"g","b":150,"c":10,"g":"Verduras","f":"Guía Roche","gr":0.3,"fi":2.2},{"id":"base-verduras-libres","n":"Lechuga, rúcula, repollo, morrón (consumo libre)","t":"g","b":100,"c":0,"g":"Verduras","f":"Nutricionista (plan de Juan) (consumo libre)","gr":0.2,"fi":1.8},{"id":"base-manzana","n":"Manzana","t":"g","b":150,"c":15,"g":"Frutas","f":"Nutricionista (plan de Juan)","gr":0.3,"fi":3.6},{"id":"base-naranja","n":"Naranja (1 unidad)","t":"u","b":1,"c":15,"g":"Frutas","f":"Nutricionista (plan de Juan)","gr":0.2,"fi":3.1},{"id":"base-durazno","n":"Durazno (1 unidad)","t":"u","b":1,"c":15,"g":"Frutas","f":"Nutricionista (plan de Juan)","gr":0.4,"fi":2.3},{"id":"base-pomelo","n":"Pomelo","t":"g","b":150,"c":15,"g":"Frutas","f":"Nutricionista (plan de Juan)","gr":0.1,"fi":2.4},{"id":"base-melon","n":"Melón (1 taza cortado)","t":"u","b":1,"c":15,"g":"Frutas","f":"Nutricionista (plan de Juan)","gr":0.3,"fi":1.4},{"id":"base-ciruelas","n":"Ciruelas medianas","t":"u","b":2,"c":15,"g":"Frutas","f":"Nutricionista (plan de Juan)","gr":0.4,"fi":1.8},{"id":"base-kiwi","n":"Kiwi (1 mediano)","t":"u","b":1,"c":15,"g":"Frutas","f":"Nutricionista (plan de Juan)","gr":0.4,"fi":2.2},{"id":"base-pera","n":"Pera (1 unidad)","t":"u","b":1,"c":15,"g":"Frutas","f":"Nutricionista (plan de Juan)","gr":0.2,"fi":5.3},{"id":"base-mandarina","n":"Mandarina (1 mediana)","t":"u","b":1,"c":15,"g":"Frutas","f":"Nutricionista (plan de Juan)","gr":0.3,"fi":1.6},{"id":"base-ensalada-frutas","n":"Ensalada de frutas","t":"g","b":120,"c":15,"g":"Frutas","f":"Nutricionista (plan de Juan) (¾ taza ≈ 120 g)","gr":0.2,"fi":1.8},{"id":"base-banana","n":"Banana chica (½ = 15 g)","t":"u","b":0.5,"c":15,"g":"Frutas","f":"Nutricionista (plan de Juan)","gr":0.2,"fi":1.3},{"id":"base-banana-g","n":"Banana pelada (por gramos)","t":"g","b":50,"c":10,"g":"Frutas","f":"Guía Roche","gr":0.1,"fi":1.3},{"id":"base-naranja-g","n":"Naranja pelada (por gramos)","t":"g","b":100,"c":10,"g":"Frutas","f":"Guía Roche","gr":0.1,"fi":2.4},{"id":"base-mandarina-g","n":"Mandarina pelada (por gramos)","t":"g","b":100,"c":10,"g":"Frutas","f":"Guía Roche","gr":0.3,"fi":1.8},{"id":"base-pera-g","n":"Pera pelada (por gramos)","t":"g","b":100,"c":10,"g":"Frutas","f":"Guía Roche","gr":0.1,"fi":3.1},{"id":"base-kiwi-g","n":"Kiwi pelado (por gramos)","t":"g","b":100,"c":10,"g":"Frutas","f":"Guía Roche","gr":0.5,"fi":3.0},{"id":"base-durazno-g","n":"Durazno pelado (por gramos)","t":"g","b":130,"c":10,"g":"Frutas","f":"Guía Roche","gr":0.4,"fi":1.9},{"id":"base-melon-g","n":"Melón sin cáscara (por gramos)","t":"g","b":200,"c":10,"g":"Frutas","f":"Guía Roche","gr":0.4,"fi":1.8},{"id":"base-frutillas","n":"Frutillas","t":"g","b":150,"c":10,"g":"Frutas","f":"Guía Roche","gr":0.5,"fi":3.0},{"id":"base-higos","n":"Higos pelados","t":"g","b":80,"c":10,"g":"Frutas","f":"Guía Roche","gr":0.2,"fi":2.3},{"id":"base-anana","n":"Ananá pelado","t":"g","b":100,"c":10,"g":"Frutas","f":"Guía Roche","gr":0.1,"fi":1.4},{"id":"base-sandia","n":"Sandía sin cáscara","t":"g","b":150,"c":10,"g":"Frutas","f":"Guía Roche","gr":0.3,"fi":0.6},{"id":"base-uvas","n":"Uvas","t":"g","b":100,"c":20,"g":"Frutas","f":"Guía Roche","gr":0.2,"fi":0.9},{"id":"base-empanada","n":"Empanada (1 unidad, se cuenta la masa)","t":"u","b":1,"c":15,"g":"Platos y comidas","f":"Nutricionista (plan de Juan)","gr":10,"fi":1.2},{"id":"base-pizza-congelada","n":"Pizza congelada de 30 cm (¼)","t":"u","b":1,"c":15,"g":"Platos y comidas","f":"Nutricionista (plan de Juan)","gr":10,"fi":2.0},{"id":"base-pizza-g","n":"Pizza (por gramos)","t":"g","b":100,"c":25,"g":"Platos y comidas","f":"Guía Roche","gr":10.0,"fi":2.0},{"id":"base-pizza-porcion","n":"Pizza de pizzería (porción 1/8, se cuenta la masa)","t":"u","b":1,"c":30,"g":"Platos y comidas","f":"Adaptado de intercambios argentinos (1/16 = 15 g) · revisar con la nutricionista","gr":12,"fi":2.0},{"id":"base-faina","n":"Fainá (porción ≈ 120 g)","t":"g","b":120,"c":32.7,"g":"Platos y comidas","f":"FatSecret (genérico) · revisar con la nutricionista","gr":10.8,"fi":4.8},{"id":"base-tarta","n":"Tarta de una tapa (porción 1/8)","t":"u","b":1,"c":15,"g":"Platos y comidas","f":"Intercambios argentinos (tarta con la base sola) · revisar con la nutricionista","gr":12,"fi":1.5},{"id":"base-pascualina","n":"Pascualina o tarta de dos tapas (porción 1/8)","t":"u","b":1,"c":30,"g":"Platos y comidas","f":"Adaptado: dos tapas de tarta · revisar con la nutricionista","gr":16,"fi":2.0},{"id":"base-tortilla","n":"Tortilla de papas","t":"g","b":100,"c":10,"g":"Platos y comidas","f":"Guía Roche","gr":11.0,"fi":1.0},{"id":"base-croquetas","n":"Croquetas","t":"g","b":90,"c":19,"g":"Platos y comidas","f":"Guía Roche","gr":10.8,"fi":0.9},{"id":"base-paella","n":"Paella o arroz con mariscos","t":"g","b":250,"c":40,"g":"Platos y comidas","f":"Guía Roche","gr":12.5,"fi":2.0},{"id":"base-sopa-fideos","n":"Sopa con fideos chiquitos (taza de 150 ml)","t":"u","b":1,"c":20,"g":"Platos y comidas","f":"Guía Roche","gr":1.0,"fi":0.3},{"id":"base-crema-zapallo","n":"Crema o sopa de zapallo","t":"g","b":301,"c":15,"g":"Platos y comidas","f":"Guía Roche","gr":6.0,"fi":3.0},{"id":"base-crema-zapallitos","n":"Crema de zapallitos","t":"g","b":420,"c":7.7,"g":"Platos y comidas","f":"Guía Roche","gr":6.3,"fi":3.4},{"id":"base-milanesa","n":"Milanesa al horno de pollo o carne","t":"g","b":100,"c":6,"g":"Platos y comidas","f":"Adaptado de Roche (pollo empanado) · revisar con la nutricionista","gr":10.0,"fi":0.8},{"id":"base-merluza-rebozada","n":"Filet de merluza rebozado (≈ 120 g)","t":"u","b":1,"c":7,"g":"Platos y comidas","f":"Guía Roche","gr":12,"fi":0.8},{"id":"base-bastoncitos-pescado","n":"Bastoncitos de pescado","t":"g","b":100,"c":22,"g":"Platos y comidas","f":"Guía Roche","gr":11.0,"fi":1.0},{"id":"base-rabas","n":"Rabas","t":"g","b":120,"c":10,"g":"Platos y comidas","f":"Guía Roche","gr":14.4,"fi":0.6},{"id":"base-hamburguesa-cadena","n":"Hamburguesa de cadena completa (≈ 250 g)","t":"u","b":1,"c":45.4,"g":"Platos y comidas","f":"Guía Roche","gr":30,"fi":3.0},{"id":"base-hamburguesa-vegetal","n":"Hamburguesa vegetal","t":"g","b":75,"c":11.6,"g":"Platos y comidas","f":"Guía Roche","gr":6.0,"fi":3.0},{"id":"base-panqueque-jyq","n":"Panqueque de jamón y queso","t":"g","b":155,"c":26,"g":"Platos y comidas","f":"Guía Roche","gr":13.9,"fi":1.2},{"id":"base-dulce-leche","n":"Dulce de leche (1 cucharada ≈ 20 g)","t":"g","b":100,"c":61.9,"g":"Dulces y postres","f":"Tabla UNICEN · revisar con la nutricionista","gr":6.5,"fi":0.0},{"id":"base-membrillo","n":"Dulce de membrillo","t":"g","b":100,"c":77.9,"g":"Dulces y postres","f":"Tabla UNICEN · revisar con la nutricionista","gr":0.1,"fi":1.5},{"id":"base-mermelada","n":"Mermelada común","t":"g","b":15,"c":10.2,"g":"Dulces y postres","f":"Guía Roche","gr":0.0,"fi":0.1},{"id":"base-mermelada-light","n":"Mermelada light (con edulcorante)","t":"g","b":15,"c":0.9,"g":"Dulces y postres","f":"Guía Roche","gr":0.0,"fi":0.1},{"id":"base-miel","n":"Miel","t":"g","b":100,"c":78.5,"g":"Dulces y postres","f":"Tabla UNICEN · revisar con la nutricionista","gr":0.0,"fi":0.2},{"id":"base-azucar","n":"Azúcar (1 cucharadita ≈ 4 g)","t":"g","b":100,"c":99.5,"g":"Dulces y postres","f":"Tabla UNICEN · revisar con la nutricionista","gr":0.0,"fi":0.0},{"id":"base-chocolate","n":"Chocolate con leche","t":"g","b":20,"c":10,"g":"Dulces y postres","f":"Guía Roche","gr":6.0,"fi":0.6},{"id":"base-alfajor","n":"Alfajor de maicena (≈ 40 g)","t":"u","b":1,"c":25.4,"g":"Dulces y postres","f":"FatSecret (genérico) · revisar con la nutricionista","gr":4.4,"fi":0.4},{"id":"base-torta-chocolate","n":"Torta de chocolate","t":"g","b":105,"c":45,"g":"Dulces y postres","f":"Guía Roche","gr":18.9,"fi":2.1},{"id":"base-tarta-manzana","n":"Tarta de manzana","t":"g","b":107,"c":40,"g":"Dulces y postres","f":"Guía Roche","gr":12.8,"fi":1.7},{"id":"base-magdalena","n":"Magdalena o muffin","t":"g","b":50,"c":20,"g":"Dulces y postres","f":"Guía Roche","gr":10.0,"fi":0.8},{"id":"base-dona","n":"Dona","t":"g","b":58,"c":25,"g":"Dulces y postres","f":"Guía Roche","gr":12.8,"fi":0.9},{"id":"base-gelatina","n":"Gelatina común","t":"g","b":90,"c":13.7,"g":"Dulces y postres","f":"Guía Roche","gr":0.0,"fi":0.0},{"id":"base-pororo","n":"Pororó","t":"g","b":30,"c":20,"g":"Snacks y otros","f":"Guía Roche","gr":3.0,"fi":3.6},{"id":"base-papas-chips","n":"Papas chips (bolsa chica)","t":"g","b":30,"c":15,"g":"Snacks y otros","f":"Guía Roche","gr":10.2,"fi":1.2},{"id":"base-almendras","n":"Almendras","t":"g","b":75,"c":5,"g":"Snacks y otros","f":"Guía Roche","gr":37.5,"fi":9.4},{"id":"base-avellanas","n":"Avellanas","t":"g","b":70,"c":5,"g":"Snacks y otros","f":"Guía Roche","gr":42.7,"fi":6.8},{"id":"base-nueces","n":"Nueces","t":"g","b":150,"c":5,"g":"Snacks y otros","f":"Guía Roche","gr":97.5,"fi":10.1},{"id":"base-aceitunas","n":"Aceitunas","t":"g","b":50,"c":0,"g":"Snacks y otros","f":"Guía Roche","gr":7.5,"fi":1.6},{"id":"base-ketchup","n":"Ketchup (sobre)","t":"g","b":9,"c":2,"g":"Snacks y otros","f":"Guía Roche","gr":0.0,"fi":0.0},{"id":"base-mayonesa","n":"Mayonesa","t":"g","b":30,"c":0,"g":"Snacks y otros","f":"Tabla UNICEN · revisar con la nutricionista","gr":22.5,"fi":0.0},{"id":"base-refresco","n":"Refresco común con azúcar (1 ml ≈ 1 g)","t":"g","b":100,"c":10,"g":"Snacks y otros","f":"Tabla UNICEN · revisar con la nutricionista","gr":0.0,"fi":0.0}];
   function aplicarSemilla(){
     if(sync.rol === 'familia' || alim.seed === SEMILLA_V) return;
+    if(NAT && alim.srv && alim.items.length){ alim.seed = SEMILLA_V; alim.nutri = NUTRI_V; saveAlim(); return; }
     if(NAT && !alim.srv && !alim.vacia) return; // v25: en la app, primero se mira qué tiene la planilla
     var ya = {};
     alim.items.forEach(function(it){ ya[it.id] = true; ya['n:' + it.t + ':' + norm(it.n)] = true; });
@@ -4500,6 +4643,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
         var dif = diffAlim(alim.items.filter(function(x){ return !porApp[x.id]; }), nuevos.filter(function(x){ return !porApp[x.id]; }));
         if(dif.txt.length) anotarAlim(dif.txt, 'Planilla');
       }
+      if(sync.rol === 'familia' && nuevos.length){ alim.seed = SEMILLA_V; alim.nutri = NUTRI_V; }
       alim.items = nuevos; alim.srv = true; alim.at = nowStr(); alim.srvAt = Date.now();
       alim.inval = Array.isArray(res.invalidas) ? res.invalidas.slice(0, 20) : [];
       saveAlim();
@@ -4971,7 +5115,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   function newRec(f){
     var rec = {
       id: 'md-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
-      fecha: todayKey(), hora: f.hora || nowStr(), tipo: f.tipo || 'dosis', momento: f.momento, meal: f.meal || '',
+      fecha: f.fecha || todayKey(), hora: f.hora || nowStr(), tipo: f.tipo || 'dosis', momento: f.momento, meal: f.meal || '',
       glicemia: (typeof f.glicemia === 'number') ? f.glicemia : null, tendencia: TR[f.tendencia] ? f.tendencia : '',
       ch: (typeof f.ch === 'number') ? f.ch : null,
       nph: f.nph || 0, bolo: f.bolo || 0, correccion: f.correccion || 0, rapi: f.rapi || 0,
@@ -4981,6 +5125,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
       // v14: la familia también manda a la planilla (solo cambios de dosis fijas y de alimentos)
       sync: (sync.rol !== 'off' && syncReady()) ? 'pend' : 'local'
     };
+    if(f.tarde) rec.tarde = true; // v26: cargado después (no avisa como si fuera ahora)
     if(f.parte2){ rec.parte2 = true; rec.de = String(f.de || ''); }
     if(f.grasa) rec.grasa = {fin:f.grasa.fin, u:f.grasa.u};
     // Foto del plato: 'pend' = falta subirla a Drive; 'local' = solo en este celular; o la dirección de Drive
@@ -4992,7 +5137,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   function addRecord(res, hora){
     return newRec({tipo:'dosis', hora:hora, momento:MEALS[res.meal].name, meal:res.meal, glicemia:res.g, tendencia:res.tr, ch:res.ch,
                    nph:res.nph, bolo:res.bolo, correccion:res.corr, rapi:res.rapi, fueraHorario:offHours, origenG:res.origenG,
-                   comida:res.comida, foto:res.foto, detalle:textoTend(res.tend || 0, res.tendSen || 0)});
+                   comida:res.comida, foto:res.foto, detalle:[textoTend(res.tend || 0, res.tendSen || 0), res.apl || ''].filter(Boolean).join(' · ')});
   }
   function payload(r){
     return {id:r.id, fecha:r.fecha, hora:r.hora, tipo:r.tipo || 'dosis', momento:r.momento,
@@ -5001,7 +5146,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
             bolo:r.bolo, correccion:r.correccion, rapi:r.rapi, fueraHorario:!!r.fueraHorario,
             detalle:r.detalle || '', usuario:r.usuario || '',
             comida:r.comida || '', foto:(esUrlFoto(r.foto) ? r.foto : ''), fotoPend:r.foto === 'pend',
-            parte2:r.parte2 === true, de:r.de || '', grasa:r.grasa || null, origenG:r.origenG || ''};
+            parte2:r.parte2 === true, de:r.de || '', grasa:r.grasa || null, origenG:r.origenG || '', tarde:r.tarde === true};
   }
   // Muestra cómo quedó el envío a la planilla en un texto (después de confirmar algo)
   function syncStatus(rec, el, colores){
@@ -5058,6 +5203,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
           if(res && res.ok){ r.sync = 'ok'; saveHist(); lastErr = ''; return true; }
           lastErr = (res && res.error) || 'error';
           if(lastErr === 'tipo' && (r.tipo === 'humor' || r.tipo === 'deporte')){ lastErr = ''; esperan[r.id] = 1; return true; } // script anterior a la 24: espera a que se actualice
+          if(lastErr === 'glicemia' && r.tarde && typeof r.glicemia !== 'number'){ lastErr = ''; esperan[r.id] = 1; return true; } // sin glicemia: espera al script 26
           if(lastErr !== 'clave' && lastErr !== 'error') { r.sync = 'rech'; r.err = lastErr; saveHist(); return true; }
           return false;
         }, function(){ lastErr = 'red'; return false; });
@@ -5348,7 +5494,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     function cuenta(t, uno, mas){ var n = vale.filter(function(r){ return r.tipo === t; }).length; return n ? ' · ' + n + ' ' + (n === 1 ? uno : mas) : ''; }
     var sN = 0, sR = 0, sC = 0, nH = 0;
     dos.forEach(function(r){ sN += r.nph || 0; sR += r.rapi || 0; });
-    vale.forEach(function(r){ if(typeof r.ch === 'number' && isFinite(r.ch)) sC += r.ch; if(r.tipo === 'hipo' && r.detalle === 'Primera ingesta') nH++; });
+    vale.forEach(function(r){ if(typeof r.ch === 'number' && isFinite(r.ch)) sC += r.ch; if(r.tipo === 'hipo' && /^(Primera ingesta|Cargado después)/.test(r.detalle)) nH++; });
     $('reg-sum').textContent = vale.length ? dos.length + (dos.length === 1 ? ' dosis' : ' dosis') + ' · NPH ' + sN + ' U · RAPI ' + sR + ' U' + (sC ? ' · ' + sC + ' g de CH' : '') + (nH ? ' · ' + nH + (nH === 1 ? ' hipoglicemia' : ' hipoglicemias') : '') + cuenta('lectura', 'capilar', 'capilares') + cuenta('deporte', 'deporte', 'deportes') : '';
     var falta = sync.rol !== 'off' && syncReady() && !remoteCubre(regDay) && !dayCache[regDay];
     if(!rows.length){
@@ -5389,16 +5535,16 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   function quien(){ return sync.rol === 'familia' ? (String(avisos.nombre || '').trim() || 'Mamá/Papá').slice(0, 30) : 'Juane'; }
   function edDef(r){
     var tipo = r.tipo || 'dosis', f = [];
+    if(sync.rol === 'off' || r.sync === 'pend' || (remote && remote.v >= 26)) f.push({k:'fecha', l:'Día', t:'date'});
     f.push({k:'hora', l:'Hora', t:'time'});
     if(tipo === 'humor'){ f.push({k:'x1', l:'Humor', t:'sel', o:HUMORES, p:'humor'}); f.push({k:'x2', l:'Algo más', t:'sub', p:'nota'}); return f; }
     if(tipo === 'deporte'){ f.push({k:'x1', l:'Deporte', t:'sel', o:DEPORTES, p:'dep', full:true}); f.push({k:'x2', l:'Esfuerzo', t:'sel', o:ESFUERZOS, p:'esf'}); f.push({k:'x3', l:'Minutos', t:'n', p:'min', vacio:true}); return f; }
-    f.push({k:'glicemia', l:'Glicemia (mg/dL)', t:'n', vacio:!!r.parte2 || /2ª dosis/.test(r.momento)});
+    f.push({k:'glicemia', l:'Glicemia (mg/dL)', t:'n', vacio:!!r.parte2 || /2ª dosis/.test(r.momento) || /Cargado después/.test(r.detalle || '')});
     f.push({k:'tendencia', l:'Tendencia', t:'tr'});
     if(tipo === 'dosis'){
       if(typeof r.ch === 'number' || (MEALS[r.meal] && MEALS[r.meal].ch)) f.push({k:'ch', l:'Carbohidratos (g)', t:'n', vacio:true});
       f.push({k:'nph', l:'NPH (U)', t:'n', max:50});
-      f.push({k:'bolo', l:(typeof r.ch === 'number' ? 'RAPI por CH (U)' : 'RAPI bolo (U)'), t:'n', max:50});
-      f.push({k:'correccion', l:'RAPI corrección (U)', t:'n', max:50});
+      f.push({k:'rapi', l:'RAPI aplicada (U)', t:'n', max:50});
     }
     if(tipo === 'colacion'){ f.push({k:'ch', l:'Carbohidratos (g)', t:'n', vacio:true}); f.push({k:'detalle', l:'¿Qué comió?', t:'txt', full:true}); }
     return f;
@@ -5425,6 +5571,8 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
         el = document.createElement('input'); el.type = 'text'; el.maxLength = 120; el.className = 'num-in txt-in'; el.value = leerExtra(r)[d.p] || '';
       } else if(d.t === 'txt'){
         el = document.createElement('input'); el.type = 'text'; el.maxLength = 200; el.className = 'num-in txt-in'; el.value = r.detalle || '';
+      } else if(d.t === 'date'){
+        el = document.createElement('input'); el.type = 'date'; el.className = 'num-in'; el.value = r.fecha; el.max = todayKey(); el.min = shiftDay(todayKey(), -TA_DIAS) < r.fecha ? shiftDay(todayKey(), -TA_DIAS) : r.fecha;
       } else if(d.t === 'time'){
         el = document.createElement('input'); el.type = 'time'; el.className = 'num-in'; el.value = r.hora;
       } else {
@@ -5446,8 +5594,8 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   function edVal(k){ var el = $('ed-fields').querySelector('[data-k="' + k + '"]'); return el ? el.value : undefined; }
   function edTot(){
     var r = edR; if(!r || (r.tipo || 'dosis') !== 'dosis'){ $('ed-tot').textContent = ''; return; }
-    var b = parseInt(edVal('bolo'), 10), c = parseInt(edVal('correccion'), 10);
-    $('ed-tot').textContent = (isFinite(b) && isFinite(c)) ? 'RAPI total: ' + (b + c) + ' U' + (r.rapi !== b + c ? ' (antes ' + r.rapi + ' U)' : '') : '';
+    var v = parseInt(edVal('rapi'), 10);
+    $('ed-tot').textContent = isFinite(v) && v !== r.rapi ? 'RAPI: antes ' + r.rapi + ' U, ahora ' + v + ' U.' : '';
   }
   function edLeer(){
     var r = edR, cambios = {}, err = '';
@@ -5456,7 +5604,9 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
       if(!/^\d{2}:\d{2}$/.test(hv)) return {cambios:{}, err:'Revisá la hora.'};
       if(r.tipo === 'humor'){ var nt = String(edVal('x2') || '').replace(/\s+/g, ' ').replace(/[<>]/g, '').trim(); det = edVal('x1') + (nt ? ' · ' + nt : ''); }
       else det = textoDeporte(edVal('x1'), edVal('x2'), parseInt(edVal('x3'), 10) || 0);
+      var fv = edVal('fecha'); if(fv && fv !== r.fecha) cambios.fecha = fv;
       if(hv !== r.hora) cambios.hora = hv;
+      if(tsReg({fecha:fv || r.fecha, hora:hv}) > Date.now()) return {cambios:{}, err:'Esa hora todavía no llegó.'};
       if(det !== r.detalle) cambios.detalle = det;
       return {cambios:cambios, err:''};
     }
@@ -5464,6 +5614,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
       if(err) return;
       var v = edVal(d.k), nv;
       if(d.t === 'time'){ if(!/^\d{2}:\d{2}$/.test(v)) err = 'Revisá la hora.'; nv = v; }
+      else if(d.t === 'date'){ if(!/^\d{4}-\d{2}-\d{2}$/.test(v)) err = 'Revisá el día.'; nv = v; }
       else if(d.t === 'tr') nv = TR[v] ? v : '';
       else if(d.t === 'txt'){ nv = String(v || '').replace(/\s+/g, ' ').trim().slice(0, 200); if(!nv) err = 'Escribí qué comió.'; }
       else {
@@ -5473,14 +5624,15 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
       var ov = r[d.k]; if(ov === undefined || ov === '') ov = (d.t === 'n') ? null : '';
       if(String(ov) !== String(nv)) cambios[d.k] = nv;
     });
-    if(!err && (r.tipo || 'dosis') === 'dosis' && (cambios.hasOwnProperty('bolo') || cambios.hasOwnProperty('correccion'))){
-      var b = cambios.hasOwnProperty('bolo') ? cambios.bolo : r.bolo, c = cambios.hasOwnProperty('correccion') ? cambios.correccion : r.correccion;
-      cambios.rapi = b + c;
+    if(!err && cambios.hasOwnProperty('rapi')){ // el total lo pone la persona; el reparto, como siempre: primero la corrección
+      var p = repartir(cambios.rapi, r.correccion || 0, r.momento === 'Corrección');
+      if(p.bolo !== r.bolo) cambios.bolo = p.bolo; if(p.corr !== r.correccion) cambios.correccion = p.corr;
     }
+    if(!err && (cambios.hora || cambios.fecha) && tsReg({fecha:cambios.fecha || r.fecha, hora:cambios.hora || r.hora}) > Date.now()) err = 'Esa hora todavía no llegó.';
     return {cambios:cambios, err:err};
   }
   function textoCambios(r, cambios, anular){
-    var N = {hora:'hora', glicemia:'glicemia', tendencia:'tendencia', ch:'CH', nph:'NPH', bolo:'RAPI por CH', correccion:'corrección', rapi:'RAPI total', detalle:'detalle'};
+    var N = {fecha:'día', hora:'hora', glicemia:'glicemia', tendencia:'tendencia', ch:'CH', nph:'NPH', bolo:'RAPI por CH', correccion:'corrección', rapi:'RAPI total', detalle:'detalle'};
     var t = Object.keys(cambios).map(function(k){
       var a = r[k], b = cambios[k];
       if(k === 'tendencia'){ a = trendTxt(a) || '—'; b = trendTxt(b) || '—'; }
@@ -5508,6 +5660,8 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     function listo(msg){
       hideOv($('ov-edit'));
       if(anular === true && r.fecha === todayKey() && r.meal && log.items[r.meal] && log.items[r.meal].t === r.hora){ delete log.items[r.meal]; saveLog(); }
+      var kd = ORDER.filter(function(k){ return MEALS[k].name === r.momento; })[0]; // DOSIS muestra lo corregido
+      if(anular !== true && kd && r.fecha === todayKey() && log.items[kd]){ if(cambios.fecha) delete log.items[kd]; else { if(cambios.hora) log.items[kd].t = cambios.hora; if('rapi' in cambios) log.items[kd].rapi = cambios.rapi; if('nph' in cambios) log.items[kd].nph = cambios.nph; } saveLog(); }
       renderHist(); updateHome();
       $('reg-msg').className = 'hint good'; $('reg-msg').textContent = msg;
     }
@@ -5591,7 +5745,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     var fam = sync.rol === 'familia';
     $('fam-banner').hidden = !fam;
     document.querySelector('section[aria-label="Elegir comida"]').hidden = fam;
-    $('extra-card').hidden = fam;
+    $('extra-card').hidden = fam; $('reg-falto').hidden = fam;
     $('bot-open').hidden = sync.rol !== 'principal'; body.classList.toggle('con-fab', sync.rol === 'principal');
     $('glu-now').classList.toggle('chica', sync.rol === 'off' || body.classList.contains('en-registro'));
     $('push-box').hidden = sync.rol === 'off';
@@ -6560,7 +6714,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     var l = gluUlt(), off = sync.rol === 'off' || !syncReady(), low = viewCfg().low;
     var e = 'nada', st = 'Sin datos', sub = '', sub2 = '';
     if(off){ st = 'Sin conectar'; sub = 'Falta conectar este celular con la planilla.'; sub2 = 'SISTEMA → Registro familiar.'; }
-    else if(gluErr === 'viejo' || (glu && glu.falta)){ st = 'Falta instalar'; sub = 'La planilla tiene el script de antes.'; sub2 = 'Hay que instalar Codigo.gs y Sensor.gs de la versión 25.'; }
+    else if(gluErr === 'viejo' || (glu && glu.falta)){ st = 'Falta instalar'; sub = 'La planilla tiene el script de antes.'; sub2 = 'Hay que instalar Codigo.gs y Sensor.gs de la versión 26.'; }
     else if(!glu){ st = gluErr ? 'Sin conexión' : 'Cargando'; sub = gluErr ? errText(gluErr) : 'Buscando la lectura…'; }
     else if(!l){ sub = glu.activo ? 'Todavía no llegó ninguna lectura.' : 'La recepción está apagada.'; sub2 = glu.activo ? '' : 'Se enciende en SENSOR, abajo de todo.'; }
     else {
@@ -6795,6 +6949,101 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     listoExtra(rec, '¡Deporte registrado!', x.em + ' ' + x.txt);
   });
 
+
+  /* ---------- v26 · Cargar un registro que faltó (con su día y su hora) ----------
+     Solo anota: no calcula dosis, no arranca la HIPO ni cambia reglas. Queda marcado "Cargado después". */
+  var TARDE = 'Cargado después', TA_DIAS = 30, taTipo, taCom, taDepT, taDepE, taHum, taTr, taPlate, taR, taN, taGmano = false, taSen = null, taArm = '';
+  function taPintar(){
+    var t = taTipo.get(), dosis = ['Comida', 'Corrección', 'NPH noche'].indexOf(t) >= 0;
+    $('ta-resto').hidden = !t; if(!t) return;
+    $('ta-comida').hidden = t !== 'Comida'; $('ta-gly').hidden = t === 'Deporte' || t === 'Humor';
+    $('ta-plato-box').hidden = t !== 'Comida' && t !== 'Colación'; $('ta-desc-box').hidden = ['Colación', 'HIPO', 'Humor'].indexOf(t) < 0;
+    $('ta-desc-l').textContent = t === 'HIPO' ? '¿Qué tomaste? (opcional)' : (t === 'Humor' ? 'Algo más (opcional)' : '¿Qué comiste?');
+    $('ta-dosis').hidden = !dosis; $('ta-dep').hidden = t !== 'Deporte'; $('ta-hum').hidden = t !== 'Humor';
+    var conN = t === 'NPH noche' || (t === 'Comida' && taCom.get() === 'Desayuno'); if(dosis){ taR.hidden = t === 'NPH noche'; taN.hidden = !conN; }
+    taSensor(); taMsg('');
+  }
+  function taMsg(t){ $('ta-msg').textContent = t; if(!t){ taArm = ''; $('ta-ok').textContent = 'Guardar registro'; } }
+  function taT(){ var f = $('ta-fecha').value, h = $('ta-hora').value; return /^\d{4}-\d{2}-\d{2}$/.test(f) && /^\d{2}:\d{2}$/.test(h) ? tsReg({fecha:f, hora:h}) : null; }
+  // La lectura del sensor más cercana a esa hora (hasta 10 minutos). Nunca la de ahora.
+  function taSensor(){
+    var t = taT(), m = null, s = $('ta-sens'); taSen = null;
+    if($('ta-gly').hidden) return;
+    if(t !== null && sync.rol !== 'off') ghLeer().l.concat((glu && glu.lecturas) || []).forEach(function(x){ var d = Math.abs(x[0] - t); if(d <= GLU_FRESCA && (!m || d < m.d)) m = {d:d, t:x[0], v:x[1]}; });
+    if(!taGmano) $('ta-gl').value = m && taTipo.get() !== 'Capilar' ? String(m.v) : '';
+    if(m && !taGmano && taTipo.get() !== 'Capilar') taSen = m;
+    s.textContent = m ? (taSen ? 'Del sensor, a las ' + hhmm(m.t) + '. Si te mediste con el dedo, cambiala.' : 'El sensor marcaba ' + m.v + ' a las ' + hhmm(m.t) + '.') : (taTipo.get() === 'Capilar' ? '' : 'No hay lectura del sensor a esa hora. Si no la sabés, dejala vacía.');
+  }
+  function abrirTarde(dia){
+    if(sync.rol === 'familia') return;
+    [taTipo, taCom, taDepT, taDepE, taHum].forEach(function(x){ x.set(''); });
+    var hoy = todayKey(); $('ta-fecha').max = hoy; $('ta-fecha').min = shiftDay(hoy, -TA_DIAS); $('ta-fecha').value = dia && dia <= hoy && dia >= shiftDay(hoy, -TA_DIAS) ? dia : hoy;
+    $('ta-hora').value = ''; $('ta-gl').value = ''; $('ta-desc').value = ''; $('ta-ch').value = ''; $('ta-dep-m').value = ''; taTr.set(''); taPlate.reset(); taGmano = false; taR.lastChild.poner(0); taN.lastChild.poner(0);
+    taPintar(); swapView('view-tarde'); ghPedir(false).then(function(){ if(viewNow === 'view-tarde') taSensor(); }, function(){});
+  }
+  function taVolver(){ swapView(taDesde); }
+  var taDesde = 'view-home';
+  function taArmar(){
+    taTipo = grupoCaras($('ta-tipos'), [['Comida', '🍽️'], ['Corrección', '💉'], ['NPH noche', '🌙'], ['Colación', '🍎'], ['Capilar', '🩸'], ['HIPO', '🚨'], ['Deporte', '⚽'], ['Humor', '🙂']], taPintar);
+    taCom = grupoCaras($('ta-comida'), [['Desayuno', '🌅'], ['Almuerzo', '☀️'], ['Merienda', '☕'], ['Cena', '🌆']], taPintar);
+    taDepT = grupoCaras($('ta-dep-t'), DEPORTES, function(){ taMsg(''); }); taDepE = grupoCaras($('ta-dep-e'), ESFUERZOS, function(){ taMsg(''); }); taHum = grupoCaras($('ta-hum'), HUMORES, function(){ taMsg(''); });
+    taTr = makeTrend('ta-trend'); taPlate = makePlate('ta-plate', $('ta-ch'), function(){ taMsg(''); }, '¿Qué comiste?');
+    taR = filaApl($('ta-dosis'), 'RAPI que te pusiste', '', paso(0, function(){ taMsg(''); }, 'RAPI')); taN = filaApl($('ta-dosis'), 'NPH que te pusiste', '', paso(0, function(){ taMsg(''); }, 'NPH'));
+    bindGly($('ta-gl'), function(){ taGmano = true; taSen = null; $('ta-sens').textContent = ''; taMsg(''); }); bindGly($('ta-ch'), function(){ taMsg(''); }); bindGly($('ta-dep-m'), function(){});
+    ['ta-fecha', 'ta-hora'].forEach(function(id){ $(id).addEventListener('input', function(){ taSensor(); taMsg(''); }); });
+    $('ta-desc').addEventListener('input', function(){ taMsg(''); });
+    $('ta-back').addEventListener('click', taVolver);
+    $('reg-falto').addEventListener('click', function(){ taDesde = 'view-registro'; abrirTarde(regDay); });
+    $('row-tarde').addEventListener('click', function(){ taDesde = 'view-home'; abrirTarde(todayKey()); });
+    $('ta-ok').addEventListener('click', taGuardar);
+  }
+  function taGuardar(){
+    var t = taTipo.get(), ms = taT(), f = $('ta-fecha').value, h = $('ta-hora').value, hoy = todayKey();
+    if(ms === null) return taMsg('Poné el día y la hora.');
+    if(ms > Date.now()) return taMsg('Esa hora todavía no llegó.');
+    if(f < shiftDay(hoy, -TA_DIAS)) return taMsg('Se puede cargar hasta ' + TA_DIAS + ' días para atrás.');
+    var g = $('ta-gly').hidden ? null : readGly($('ta-gl')), ch = $('ta-plato-box').hidden ? null : readGly($('ta-ch')), desc = $('ta-desc').value.replace(/\s+/g, ' ').replace(/[<>]/g, '').trim().slice(0, 160);
+    var com = t === 'Comida' ? taCom.get() : '', r = t === 'Comida' || t === 'Corrección' ? taR.lastChild.leer() : 0, n = taN.hidden || $('ta-dosis').hidden ? 0 : taN.lastChild.leer();
+    if(t === 'Comida' && !com) return taMsg('Elegí qué comida fue.');
+    if(t === 'Capilar' && g === null) return taMsg('Poné la glicemia que te dio.');
+    if(g !== null && (g < 20 || g > 600)) return taMsg('Revisá la glicemia: tiene que estar entre 20 y 600.');
+    if((t === 'Corrección' && !r) || (t === 'NPH noche' && !n)) return taMsg('Poné cuántas unidades te aplicaste.');
+    if(t === 'Comida' && ch === null && !taPlate.count()) return taMsg('Poné los carbohidratos (0 si no tenía).');
+    if(t === 'Colación' && !desc && !taPlate.count()) return taMsg('Poné qué comiste.');
+    if(t === 'Deporte' && !(taDepT.get() && taDepE.get())) return taMsg('Elegí el deporte y el esfuerzo.');
+    if(t === 'Humor' && !taHum.get()) return taMsg('Elegí cómo te sentías.');
+    if(t === 'HIPO' && (hipo || Date.now() - ms < HIPO_MS)) return taMsg(hipo ? 'Hay una HIPO en curso: terminala primero.' : 'Fue recién: usá HIPO, así arranca la cuenta de 15 minutos.');
+    var mom = {'Corrección':'Corrección', 'NPH noche':'Pre dormir', 'Colación':'Colación', Capilar:'Lectura capilar', HIPO:'Hipoglicemia', Deporte:'Deporte', Humor:'Humor'}[t] || com;
+    // Que no se cargue dos veces lo mismo, ni insulina de más por un toque
+    var dudas = [], cerca = allRows().filter(function(x){ return !x.anulado && x.fecha === f && x.momento === mom; })
+      .filter(function(x){ return t === 'Comida' || t === 'NPH noche' || Math.abs(tsReg(x) - ms) < 30 * 60000; })[0];
+    if(cerca && t !== 'Humor') dudas.push('Ya hay ' + mom + ' ese día a las ' + cerca.hora + (cerca.rapi || cerca.nph ? ' (' + [cerca.rapi ? 'RAPI ' + cerca.rapi + ' U' : '', cerca.nph ? 'NPH ' + cerca.nph + ' U' : ''].filter(Boolean).join(', ') + ')' : '') + '. Si es el mismo, corregí ese.');
+    if(r > 15 || n > 25) dudas.push('Son muchas unidades: ' + (r > 15 ? 'RAPI ' + r : 'NPH ' + n) + ' U. ¿Está bien?');
+    if(dudas.length && taArm !== dudas.join(' ')){ taMsg(dudas.join(' ')); taArm = dudas.join(' '); $('ta-ok').textContent = 'Guardar igual'; return; }
+    var b = this; b.disabled = true; setTimeout(function(){ b.disabled = false; }, 1500);
+    var nota = TARDE + ' (' + (f === hoy ? '' : fmtFecha(hoy) + ' ') + 'a las ' + nowStr() + ')', key = ORDER.filter(function(k){ return MEALS[k].name === mom; })[0] || (t === 'Corrección' ? 'corr' : '');
+    var o = {fecha:f, hora:h, tarde:true, momento:mom, glicemia:g === null ? undefined : g, tendencia:g === null ? '' : taTr.get(), origenG:taSen && taSen.v === g ? 'sensor' : '', detalle:nota};
+    var foto = null;
+    if(t === 'Comida' || t === 'Corrección' || t === 'NPH noche'){
+      var p = repartir(r, 0, t === 'Corrección'); o.tipo = 'dosis'; o.meal = key; o.nph = n; o.rapi = r; o.bolo = p.bolo; o.correccion = p.corr;
+      if(t === 'Comida'){ o.ch = ch === null ? 0 : ch; o.comida = taPlate.text(); foto = taPlate.foto(); var mi = +h.slice(0, 2) * 60 + +h.slice(3); o.fueraHorario = !inWindow(key, mi); }
+    } else if(t === 'Colación'){ o.tipo = 'colacion'; o.ch = ch === null ? undefined : ch; o.comida = taPlate.text(); foto = taPlate.foto(); o.detalle = (desc || o.comida.slice(0, 400)) + ' · ' + nota; }
+    else if(t === 'Capilar') o.tipo = 'lectura';
+    else if(t === 'HIPO'){ o.tipo = 'hipo'; o.detalle = nota + (desc ? ' · ' + desc : ''); }
+    else if(t === 'Deporte'){ o.tipo = 'deporte'; o.detalle = textoDeporte(taDepT.get(), taDepE.get(), parseInt($('ta-dep-m').value, 10) || 0); }
+    else { o.tipo = 'humor'; o.detalle = taHum.get() + (desc ? ' · ' + desc.slice(0, 120) : ''); }
+    if(foto) o.foto = foto;
+    var rec = newRec(o); if(foto) guardarFoto(rec, foto);
+    if(f === hoy && o.tipo === 'dosis' && ORDER.indexOf(key) >= 0){ ensureToday(); if(!log.items[key]){ log.items[key] = {t:h, nph:n, rapi:r, off:!!o.fueraHorario}; saveLog(); } }
+    // Si fue hace menos de 15 minutos, la espera para comer sigue desde la hora de la inyección
+    var queda = ms + TIMER_MS - Date.now(), cuenta = t === 'Comida' && r > 0 && queda > 30000 && !timer;
+    if(cuenta) startTimer(key, rec.id, ms);
+    regDay = f; renderHist(); updateHome();
+    $('colok-title').textContent = 'Registro cargado'; $('colok-sum').textContent = mom + ' · ' + (f === hoy ? 'hoy' : fmtFecha(f)) + ' a las ' + h + (o.tipo === 'dosis' ? ' · ' + [r ? 'RAPI ' + r + ' U' : '', n ? 'NPH ' + n + ' U' : ''].filter(Boolean).join(' · ') : '') + (cuenta ? ' · A comer a las ' + hhmm(timer.end) : '');
+    swapView('view-registro'); showOv($('ov-colok'), $('colok-home')); syncStatus(rec, $('colok-sync'), true);
+  }
+  taArmar();
+
   /* ---------- v24 · La glucosa siempre a la vista: al bajar, queda en una tira arriba ---------- */
   function pintarMini(){
     var n = $('glu-now'), m = $('glu-mini'), e = n.dataset.e;
@@ -6962,7 +7211,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     $('t-hint').textContent = 'Suena al terminar, aunque cierres MIDOSIS o bloquees el teléfono.';
     $('nat-ver').textContent = 'App ' + (info.version || '') + ' · Android ' + (info.android || '');
     $('nat-aj').addEventListener('click', function(){ NAT.ajustes(); });
-    $('glu-son').addEventListener('click', function(){ NAT.ajustes(); });
+    $('glu-son').addEventListener('click', function(){ if(NAT.sonidos) NAT.sonidos(); else NAT.ajustes(); });
     $('nat-falta').addEventListener('click', function(){ NAT.ajustes(); });
     // El nombre de este celular se guardaba al activar los avisos: acá, al escribirlo
     $('push-name').addEventListener('change', function(){ avisos.nombre = this.value.trim().slice(0, 30); saveAv(); gluPintarAl(); });
@@ -7026,6 +7275,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
         var b = $(CIERRA[ab[ab.length - 1].id]); if(b && !b.hidden && !b.disabled) b.click();
         return true;
       }
+      if(viewNow === 'view-tarde'){ taVolver(); return true; }
       if(MENU.indexOf(viewNow) < 0){ swapView('view-home'); return true; }
       return false;
     };
