@@ -1,0 +1,126 @@
+Android API 36
+Performing Streamed Install
+Success
+
+OK   se instala encima de la anterior   [Performing Streamed Install
+Success
+]
+OK   queda la nueva, con los permisos que ya tenía
+Serving...
+Performing Incremental Install
+Success
+Install command complete in 466 ms
+
+OK   el APK final abre
+OK   el APK final no trae las piezas de prueba
+Performing Streamed Install
+Success
+
+OK   la página abre y es la última   [20261217 17:18:14  MIDOSIS abierta (copia de la app)
+20261217 17:18:07  MIDOSIS de internet no disponible (versión anterior): uso la copia]
+   12-17 17:16:44.602   653   686 I ActivityManager: Force stopping uy.midosis.guardian appid=10216 user=-1: installPackageLI
+   12-17 17:16:44.651   653   686 I ActivityManager: Killing 2107:uy.midosis.guardian/u0a216 (adj 0): stop uy.midosis.guardian due to installPackageLI
+   12-17 17:16:44.655   653   686 I am_kill : [0,2107,uy.midosis.guardian,0,stop uy.midosis.guardian due to installPackageLI,246876]
+   12-17 17:16:44.994   653   711 I ActivityManager: Force stopping uy.midosis.guardian appid=10216 user=0: pkg removed
+   12-17 17:17:19.966   653   686 I ActivityManager: Force stopping uy.midosis.guardian appid=10216 user=-1: deletePackageX
+   12-17 17:17:19.981   653   686 I ActivityManager: Killing 2871:uy.midosis.guardian/u0a216 (adj 0): stop uy.midosis.guardian due to deletePackageX
+   12-17 17:17:19.986   653   686 I am_kill : [0,2871,uy.midosis.guardian,0,stop uy.midosis.guardian due to deletePackageX,249756]
+   12-17 17:17:20.941   653   711 I ActivityManager: Force stopping uy.midosis.guardian appid=10216 user=0: pkg removed
+   12-17 17:18:02.452   653   686 I ActivityManager: Force stopping uy.midosis.guardian appid=10217 user=-1: deletePackageX
+   12-17 17:18:02.454   653   686 I ActivityManager: Killing 4389:uy.midosis.guardian/u0a217 (adj 0): stop uy.midosis.guardian due to deletePackageX
+   12-17 17:18:02.456   653   686 I am_kill : [0,4389,uy.midosis.guardian,0,stop uy.midosis.guardian due to deletePackageX,250180]
+   12-17 17:18:02.625   653   711 I ActivityManager: Force stopping uy.midosis.guardian appid=10217 user=0: pkg removed
+OK   abre sin conectar
+OK   notificación fija con 112   [112 →   En rango || Sensor, 17:17]
+--- sonido de día y de noche
+OK   de día: usa su sonido, al 50 %   [4 de 7, 20261217 17:19:47  ALARMA baja 61 (lectura de las 17:18) · sonido de día]
+OK   y después vuelve el volumen   [6]
+OK   de noche: usa su sonido, al 80 %   [6 de 7, 20261217 17:20:48  ALARMA baja 61 (lectura de las 17:19) · sonido de noche]
+OK   y después vuelve el volumen   [6]
+OK   si el tono elegido no está, suena el del teléfono   [['20261217 17:21:48  No se pudo abrir el tono elegido: suena el del teléfono', '20261217 17:21:48  ALARMA baja 61 (lectura de las 17:20) · sonido de día']]
+OK   abre para elegir el sonido
+OK   muestra los de MIDOSIS
+OK   al tocarlo se escucha, al volumen de día   [4]
+OK   usa ese
+OK   queda elegido y el volumen vuelve   [20261217 17:22:31  Tono de día: Marimba (suave)]
+OK   y los sonidos del teléfono   [['○  Despertador a cuerda (fuerte)', '○  Bocina (fuerte)', '○  Urgente (muy fuerte)', '○  Sirena (muy fuerte)', 'ALARMAS DEL TELÉFONO', '○  El de la alarma del teléfono', '○  Argon', '○  Barium', '○  BeeBeep Alarm', '○  Beep-Beep-Beep Alarm', '○  Buzzer Alarm', '○  Carbon', '○  Cesium']]
+OK   se elige uno del teléfono
+OK   se escucha
+OK   queda con su copia   [20261217 17:22:50  Tono de día: Argon]
+OK   la alarma suena con el elegido
+OK   prueba el de noche desde la pantalla
+OK   suena   [20261217 17:24:10  ALARMA prueba PRUEBA (lectura de las 17:24) · sonido de noche]
+--- cada cosa con su sonido
+OK   la espera para comer usa el sonido de los avisos   [20261217 17:24:25  ALARMA comer · sonido de día (avisos)]
+OK   o uno propio   [20261217 17:24:35  ALARMA comer · sonido de día (avisos) (propio)]
+OK   sin tocar los demás   [20261217 17:24:42  ALARMA grasa · sonido de día (avisos)]
+OK   y se puede volver
+--- con el teléfono en uso
+OK   la baja suena en uso
+OK   se oye
+OK   el botón del aviso la calla
+OK   queda anotada como atendida   [20261217 17:25:55  ALARMA baja atendida a los 4 s]
+OK   toca Abrir MIDOSIS bloqueado
+OK   se calla enseguida
+OK   abre MIDOSIS en la app   [topResumedActivity=ActivityRecord{70826740 u0 uy.midosis.guardian/.MainActivity t11}ResumedActivity: ActivityRecord{7082]
+--- MIDOSIS completa
+OK   desbloqueado
+OK   pregunta quién lo usa
+OK   se conecta como familia   [Conectando…]
+OK   muestra 112 en la página
+OK   cambiar una alarma en la página cambia la de la app   [20261217 17:27:27  Alarmas: Prefs(baja=70, alta=260, bajando=1, subiendo=0, sinDatos=30)
+20261217 17:27:24  Conectado desde MIDOSIS (familia)
+20261217 17:27:11  MIDOSIS abierta (copia de la app)
+20261]
+OK   sabe si falta algún permiso   [False]
+OK   hay reconocimiento de voz (informativo)   [True]
+OK   a la familia le llega el aviso de la HIPO   [56.8 s · HIPO · Primera ingesta 17:27 || Glicemia 62 || 112 →   En rango || Sensor, 17:27]
+OK   y queda puesta la alarma para volver a medir
+OK   suena a su hora, bloqueado y con la app cerrada   [88.9 s]
+OK   pantalla completa y sonido
+OK   toca apagar
+OK   se calla
+OK   con otros avisos en la bandeja, la baja igual abre la pantalla
+OK   y al atenderla se va todo   [61 ↘   BAJA || Sensor, 17:30 || MIDOSIS · Lectura capilar 17:27 || Glicemia 62 || HIPO · Primera ingesta 17:27 || Glicemia 62]
+OK   la segunda ingesta vuelve a poner la cuenta
+OK   si se anula, se saca
+OK   dos a la vez: manda la HIPO y la otra espera   [['20261217 17:33:32  ALARMA comer 0: ya sonaba hipo15', '20261217 17:33:28  ALARMA hipo15 · sonido de día', '20261217 17:33:19  Cuenta comer para las 17:33']]
+OK   y suena al minuto
+--- aviso de las 23:45
+OK   falta la NPH y la colación: avisa, bloqueado   [['20261217 17:34:48  ALARMA noche · sonido de día (avisos)', '20261217 17:34:48  Cuenta noche para las 17:34']]
+OK   en la pantalla y con sonido   [FALTA REGISTRAR || Todavía no están anotadas la NPH de la noche ni la colación. || 112 →   En rango || Sensor, 17:33 || MIDOSIS · Corrección || Por prueba: ANULADO || HIPO · Segunda ingesta 17:27 || Glicemia 62 || MIDOSIS · Lectura capilar 17:27 || Glicemia 62 || HIPO · Primera ingesta 17:27 || Glicemia 62 || 112 →   En rango || Sensor, 17:33 || 112 →   En rango || Sensor, 17:33]
+OK   si se registra desde el otro celular, se calla solo   [['20261217 17:35:49  Aviso: MIDOSIS · Colación 22:40', '20261217 17:35:49  Aviso: MIDOSIS · Pre dormir 22:50', '20261217 17:35:48  ALARMA noche sin atender', '20261217 17:34:48  ALARMA noche · sonido de día (avisos)']]
+OK   con todo anotado no molesta
+OK   una cuenta puesta sobrevive al reinicio, sin desbloquear
+OK   se oye
+--- el celular principal
+OK   desbloqueado
+OK   cambia a principal   [Trayendo las dosis fijas, los alimentos y los registros…]
+OK   muestra las dosis de la planilla   [NPH desayuno7 UNPH antes de dormir5 URAPI cada 15 g de CH1 UCorrección1 U desde 180 mg/dLAlimentos1]
+OK   y no manda nada encima
+   micrófono: Te escucho…
+OK   DEPORTE por comando llega a la planilla   [[{'id': 'md-mxrugmy6-ofwe0b', 'fecha': '2026-12-17', 'hora': '16:39', 'tipo': 'deporte', 'momento': 'Deporte', 'glicemia': None, 'tendencia': '', 'ch': None, 'nph': 0, 'bolo': 0, 'correccion': 0, 'rapi': 0, 'fueraHorario': False, 'detalle': 'FÚTBOL · esfuerzo Fuerte · 60 min', 'usuario': '', 'comida': '', 'foto': '', 'fotoPend': False, 'parte2': False, 'de': '', 'grasa': None, 'origenG': '', 'tarde': False}]]
+OK   Atrás vuelve al inicio
+OK   y en el inicio deja MIDOSIS atrás   [topResumedActivity=ActivityRecord{171137504 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t2}ResumedAc]
+OK   y vuelve donde estaba
+OK   baja con MIDOSIS a la vista: suena y muestra el cartel   [['20261217 17:40:44  ALARMA baja 63 (lectura de las 17:39) · sonido de día', '20261217 17:39:38  Registro guardado en la planilla']]
+OK   si se apagó afuera, al volver no queda el cartel
+OK   vuelve a sonar
+OK   Empezar HIPO la calla
+OK   y abre la pantalla con la lectura   [63]
+OK   la cuenta de 15 minutos queda en el teléfono
+OK   y la HIPO en la planilla
+--- un solo motor
+OK   al abrir ya está la lectura del widget   [0.6 s]
+OK   la página no habla con la planilla por su cuenta
+OK   sin conexión, el registro espera en el teléfono   [['20261217 17:42:57  Registros esperando: la planilla respondió «error»', '20261217 17:41:55  Cuenta hipo15 para las 17:56']]
+OK   vuelve la conexión con MIDOSIS cerrada: se manda solo   [60.0 s, ['20261217 17:44:05  Registro guardado en la planilla', '20261217 17:44:05  Conexión recuperada', '20261217 17:43:05  Problema: La planilla respondió 500']]
+OK   y al abrirla figura guardado
+OK   sin la cuenta en la página, se saca del teléfono
+OK   abre la cámara   [topResumedActivity=ActivityRecord{80860 u0 com.android.camera2/com.android.camera.CaptureActivity t13}ResumedActivity: ActivityRecord{80860 u0 com.android.camer]
+OK   y volver sin foto no rompe nada
+OK   sin internet también abre   [['20261217 17:44:44  MIDOSIS de internet no disponible (versión anterior): uso la copia', '20261217 17:44:43  Teléfono prendido', '20261217 17:44:42  Guardián en marcha']]
+OK   y se acuerda de todo
+OK   sin caídas
+
+API 36: 86 OK, 0 MAL

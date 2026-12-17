@@ -1,0 +1,95 @@
+20261217 17:44:51  MIDOSIS abierta (copia de la app)
+20261217 17:44:44  MIDOSIS de internet no disponible (versión anterior): uso la copia
+20261217 17:44:43  Teléfono prendido
+20261217 17:44:42  Guardián en marcha
+20261217 17:44:42  Teléfono prendido (sin desbloquear)
+20261217 17:44:19  Cuenta hipo15 cancelada
+20261217 17:44:17  MIDOSIS abierta (copia de la app)
+20261217 17:44:09  MIDOSIS de internet no disponible (versión anterior): uso la copia
+20261217 17:44:05  Registro guardado en la planilla
+20261217 17:44:05  Conexión recuperada
+20261217 17:43:05  Problema: La planilla respondió 500
+20261217 17:43:05  Guardián en marcha
+20261217 17:42:57  Registros esperando: la planilla respondió «error»
+20261217 17:41:55  Cuenta hipo15 para las 17:56
+20261217 17:41:55  Registro guardado en la planilla
+20261217 17:41:51  ALARMA baja atendida a los 1 s
+20261217 17:41:49  ALARMA baja 63 (lectura de las 17:40) · sonido de día
+20261217 17:40:47  ALARMA baja atendida a los 3 s
+20261217 17:40:44  ALARMA baja 63 (lectura de las 17:39) · sonido de día
+20261217 17:39:38  Registro guardado en la planilla
+20261217 17:39:16  Conectado desde MIDOSIS (principal)
+20261217 17:39:12  MIDOSIS abierta (copia de la app)
+20261217 17:39:06  MIDOSIS de internet no disponible (versión anterior): uso la copia
+20261217 17:38:52  Teléfono prendido
+20261217 17:38:34  ALARMA grasa atendida a los 4 s
+20261217 17:38:30  ALARMA grasa · sonido de día (avisos)
+20261217 17:37:37  Conexión recuperada
+20261217 17:36:38  Problema: Este celular no tiene conexión con la planilla.
+20261217 17:36:37  Guardián en marcha
+20261217 17:36:36  Teléfono prendido (sin desbloquear)
+20261217 17:36:00  Cuenta grasa para las 17:38
+20261217 17:35:52  Noche: NPH y colación anotadas
+20261217 17:35:49  Aviso: MIDOSIS · Colación 22:40
+20261217 17:35:49  Aviso: MIDOSIS · Pre dormir 22:50
+20261217 17:35:48  ALARMA noche sin atender
+20261217 17:34:48  ALARMA noche · sonido de día (avisos)
+20261217 17:34:48  Cuenta noche para las 17:34
+20261217 17:34:36  ALARMA comer atendida a los 4 s
+20261217 17:34:32  ALARMA comer · sonido de día (avisos)
+20261217 17:33:32  ALARMA hipo15 atendida a los 4 s
+20261217 17:33:32  ALARMA comer 0: ya sonaba hipo15
+20261217 17:33:28  ALARMA hipo15 · sonido de día
+20261217 17:33:19  Cuenta comer para las 17:33
+20261217 17:33:18  Cuenta hipo15 para las 17:33
+20261217 17:33:17  Cuenta famhipo cancelada
+20261217 17:33:17  Aviso: MIDOSIS · Corrección
+20261217 17:32:17  Cuenta famhipo para las 17:41
+20261217 17:32:17  Aviso: HIPO · Segunda ingesta 17:27
+20261217 17:31:16  ALARMA baja atendida a los 4 s
+20261217 17:31:11  ALARMA baja 61 (lectura de las 17:30) · sonido de día
+20261217 17:30:11  MIDOSIS abierta (copia de la app)
+20261217 17:30:11  Aviso: MIDOSIS · Lectura capilar 17:27
+20261217 17:30:11  MIDOSIS de internet no disponible (versión anterior): uso la copia
+20261217 17:30:09  ALARMA famhipo atendida a los 5 s
+20261217 17:30:03  ALARMA famhipo · sonido de día
+20261217 17:28:36  Guardián en marcha
+20261217 17:28:27  Cuenta famhipo para las 17:30
+20261217 17:28:27  Aviso: HIPO · Primera ingesta 17:27
+20261217 17:27:27  Alarmas: Prefs(baja=70, alta=260, bajando=1, subiendo=0, sinDatos=30)
+20261217 17:27:24  Conectado desde MIDOSIS (familia)
+20261217 17:27:11  MIDOSIS abierta (copia de la app)
+20261217 17:27:11  MIDOSIS de internet no disponible (versión anterior): uso la copia
+20261217 17:26:57  ALARMA baja atendida a los 6 s
+20261217 17:26:51  ALARMA baja 59 (lectura de las 17:25) · sonido de día
+20261217 17:25:55  ALARMA baja atendida a los 4 s
+20261217 17:25:51  ALARMA baja 63 (lectura de las 17:24) · sonido de día
+20261217 17:24:43  Tono · A comer (15 minutos): igual
+20261217 17:24:42  ALARMA grasa atendida a los 0 s
+20261217 17:24:42  ALARMA grasa · sonido de día (avisos)
+20261217 17:24:37  Cuenta grasa para las 17:24
+20261217 17:24:36  ALARMA comer atendida a los 0 s
+20261217 17:24:35  ALARMA comer · sonido de día (avisos) (propio)
+20261217 17:24:30  Cuenta comer para las 17:24
+20261217 17:24:27  Tono · A comer (15 minutos): midosis:bocina
+20261217 17:24:26  ALARMA comer atendida a los 1 s
+20261217 17:24:25  ALARMA comer · sonido de día (avisos)
+20261217 17:24:20  Cuenta comer para las 17:24
+20261217 17:24:13  ALARMA prueba atendida a los 3 s
+20261217 17:24:10  ALARMA prueba PRUEBA (lectura de las 17:24) · sonido de noche
+20261217 17:23:54  ALARMA baja atendida a los 2 s
+20261217 17:23:52  ALARMA baja 61 (lectura de las 17:22) · sonido de día
+20261217 17:22:50  Tono de día: Argon
+20261217 17:22:31  Tono de día: Marimba (suave)
+20261217 17:21:52  ALARMA baja atendida a los 4 s
+20261217 17:21:48  No se pudo abrir el tono elegido: suena el del teléfono
+20261217 17:21:48  ALARMA baja 61 (lectura de las 17:20) · sonido de día
+20261217 17:20:52  ALARMA baja atendida a los 4 s
+20261217 17:20:48  ALARMA baja 61 (lectura de las 17:19) · sonido de noche
+20261217 17:19:50  ALARMA baja atendida a los 2 s
+20261217 17:19:47  ALARMA baja 61 (lectura de las 17:18) · sonido de día
+20261217 17:18:18  Teléfono prendido
+20261217 17:18:18  Guardián en marcha
+20261217 17:18:17  Teléfono prendido (sin desbloquear)
+20261217 17:18:14  MIDOSIS abierta (copia de la app)
+20261217 17:18:07  MIDOSIS de internet no disponible (versión anterior): uso la copia

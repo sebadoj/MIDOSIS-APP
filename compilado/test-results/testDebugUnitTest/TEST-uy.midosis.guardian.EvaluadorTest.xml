@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="uy.midosis.guardian.EvaluadorTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-17T17:14:20.721Z" hostname="ip-10-0-138-97" time="0.157">
+  <properties/>
+  <testcase name="juntaLecturas" classname="uy.midosis.guardian.EvaluadorTest" time="0.015"/>
+  <testcase name="bajaSinAtenderVuelveALosTres" classname="uy.midosis.guardian.EvaluadorTest" time="0.001"/>
+  <testcase name="estados" classname="uy.midosis.guardian.EvaluadorTest" time="0.0"/>
+  <testcase name="direccion" classname="uy.midosis.guardian.EvaluadorTest" time="0.005"/>
+  <testcase name="bajaYDespuesSinDatosAvisaALos15" classname="uy.midosis.guardian.EvaluadorTest" time="0.002"/>
+  <testcase name="elDiaVaDelPrimeroAlUltimo" classname="uy.midosis.guardian.EvaluadorTest" time="0.016"/>
+  <testcase name="cuandoPideFresca" classname="uy.midosis.guardian.EvaluadorTest" time="0.0"/>
+  <testcase name="laBajaNoSeApaga" classname="uy.midosis.guardian.EvaluadorTest" time="0.0"/>
+  <testcase name="diaYNoche" classname="uy.midosis.guardian.EvaluadorTest" time="0.0"/>
+  <testcase name="avisoDeLaNoche" classname="uy.midosis.guardian.EvaluadorTest" time="0.002"/>
+  <testcase name="igualQueLaPlanilla" classname="uy.midosis.guardian.EvaluadorTest" time="0.115"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
