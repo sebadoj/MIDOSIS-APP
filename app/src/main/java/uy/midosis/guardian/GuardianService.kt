@@ -28,7 +28,7 @@ class GuardianService : Service() {
         when (i?.action) {
             ATENDER -> Alarma.atender(this)
             REPONER -> {}
-            PRUEBA -> Alarma.sonar(this, "prueba", Lectura(Datos.de(this).ahora(), 0, "", "PRUEBA"), if (i.hasExtra("noche")) i.getBooleanExtra("noche", false) else null)
+            PRUEBA -> Alarma.sonar(this, "prueba", Lectura(Datos.de(this).ahora(), 0, "", "PRUEBA"), i.getStringExtra("lugar"))
             else -> { Latido.programar(this); ciclo() }
         }
         return START_STICKY
@@ -46,7 +46,7 @@ class GuardianService : Service() {
         mano.post {
             try { pasada(this); mostrar(); Widget.actualizar(this); alActualizar?.invoke()
             } catch (e: Exception) { Datos.de(this).anotar("Error en el ciclo: ${e.javaClass.simpleName}")
-            } finally { enCiclo = false; if (w.isHeld) w.release() }
+            } finally { enCiclo = false; if (w.isHeld) w.release(); MainActivity.visible?.glucosa() }
         }
     }
 
@@ -56,8 +56,8 @@ class GuardianService : Service() {
         const val CICLO = "uy.midosis.CICLO"; const val ATENDER = "uy.midosis.ATENDER"; const val REPONER = "uy.midosis.REPONER"; const val PRUEBA = "uy.midosis.PRUEBA"
         @Volatile var alActualizar: (() -> Unit)? = null
 
-        fun arrancar(c: Context, accion: String = CICLO, noche: Boolean? = null): Boolean = try {
-            c.startForegroundService(Intent(c, GuardianService::class.java).setAction(accion).apply { if (noche != null) putExtra("noche", noche) }); true
+        fun arrancar(c: Context, accion: String = CICLO, lugar: String? = null): Boolean = try {
+            c.startForegroundService(Intent(c, GuardianService::class.java).setAction(accion).apply { if (lugar != null) putExtra("lugar", lugar) }); true
         } catch (e: Exception) { Datos.de(c).anotar("Android no dejó arrancar el guardián: ${e.javaClass.simpleName}"); false }
 
         /** Aviso de un registro nuevo (solo en los celulares de la familia). Una HIPO deja puesta la alarma para volver a medir. */
@@ -71,7 +71,7 @@ class GuardianService : Service() {
             MainActivity.visible?.avisar()
         }
 
-        fun pasada(c: Context) {
+        @Synchronized fun pasada(c: Context) {
             val d = Datos.de(c); val t = System.currentTimeMillis()
             val hueco = t - d.ultimoCiclo
             if (d.ultimoCiclo > 0 && hueco > (d.cadaMin + 3) * Evaluador.MIN) d.anotar("HUECO: el guardián estuvo ${hueco / Evaluador.MIN} min sin correr")
@@ -79,7 +79,10 @@ class GuardianService : Service() {
             Cronos.revisar(c)
             if (!d.conectado) return
             val antes = d.error
-            Planilla.actualizar(d).forEach { registro(c, d, it) }
+            val nuevos = Planilla.actualizar(d); nuevos.forEach { registro(c, d, it) }
+            MainActivity.visible?.glucosa() // la página la muestra ya; lo demás sigue
+            if (nuevos.isNotEmpty()) { if (MainActivity.visible == null) Guardados.traer(c); Noche.llego(c) }
+            Cola.mandar(c); Noche.revisar(c)
             if (d.error != antes) d.anotar(if (d.error.isEmpty()) "Conexión recuperada" else "Problema: ${Planilla.motivo(d)}")
             val l = d.lectura ?: return
             // Solo este hilo evalúa; la marca de cada alarma se relee por si justo la atendieron

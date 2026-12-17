@@ -1,6 +1,6 @@
 """Abre muchas veces el APK firmado, recién instalado y ya instalado, y si se cierra muestra por qué."""
 import subprocess, time, re, sys
-P = 'uy.midosis.guardian'; APK = 'instalar/MIDOSIS-1.1-beta1.apk'; mal = {}
+P = 'uy.midosis.guardian'; APK = 'instalar/MIDOSIS-1.2-beta1.apk'; mal = {}
 def adb(*a): return subprocess.run(['adb', *a], capture_output=True, text=True, errors='replace', timeout=180).stdout
 def sh(c): return adb('shell', c)
 def caso(nombre, antes):

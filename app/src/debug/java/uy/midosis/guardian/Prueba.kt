@@ -17,8 +17,10 @@ class Prueba : BroadcastReceiver() {
         i.getStringExtra("crono")?.let { Cronos.programar(c, it, System.currentTimeMillis() + i.getIntExtra("seg", 30) * 1000L, "PRUEBA $it", "Cuenta de prueba") }
         if (i.hasExtra("sinDatos")) d.prefs = d.prefs.copy(sinDatos = i.getIntExtra("sinDatos", 30))
         if (i.hasExtra("desde")) { d.nocheDesde = i.getIntExtra("desde", 0); d.nocheHasta = i.getIntExtra("hasta", 0) }
-        i.getStringExtra("tonoDia")?.let { d.tonoDia = it; java.io.File(c.createDeviceProtectedStorageContext().filesDir, "tono-dia").delete() }
-        if (i.getBooleanExtra("delTelefono", false)) kotlin.concurrent.thread { Tonos.delTelefono(c, android.media.RingtoneManager.TYPE_ALARM).firstOrNull()?.let { Tonos.elegir(c, true, it); Tonos.elegir(c, false, it) } }
+        i.getStringExtra("tonoDia")?.let { d.ponerTono("dia", it, ""); java.io.File(c.createDeviceProtectedStorageContext().filesDir, "tono-dia").delete() }
+        if (i.getBooleanExtra("delTelefono", false)) kotlin.concurrent.thread { Tonos.delTelefono(c, android.media.RingtoneManager.TYPE_ALARM).firstOrNull()?.let { Tonos.elegir(c, "noche", it); Tonos.elegir(c, "dia", it) } }
+        if (i.getBooleanExtra("noche", false)) { d.nocheDia = ""; Noche.revisar(c, true) }
+        i.getStringExtra("propio")?.let { val (l, u) = it.split(","); kotlin.concurrent.thread { Tonos.elegir(c, l, Tono(u, u)) } }
         if (i.getBooleanExtra("olvidar", false)) { d.lectura = null; d.guardarAvisado(HashMap()) }
         if (i.getBooleanExtra("atender", false)) Alarma.atender(c)
     }

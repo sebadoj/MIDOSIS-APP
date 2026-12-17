@@ -49,7 +49,7 @@ class AjustesActivity : Activity() {
         super.onResume()
         GuardianService.alActualizar = { mano.post { pintarAhora() } }
         if (d.conectado) GuardianService.arrancar(this)
-        for ((n, b) in nomTono) b.text = "♪  " + Tonos.nombre(this, n)
+        for ((l, b) in nomTono) b.text = nombreTono(l)
         pintarPermisos(); mano.post(tic)
         if (intent.getBooleanExtra("sonidos", false)) { intent.removeExtra("sonidos"); raiz.postDelayed({ (raiz.parent as ScrollView).smoothScrollTo(0, tarjetaSonidos.top - dp(12)) }, 250) }
     }
@@ -97,6 +97,7 @@ class AjustesActivity : Activity() {
         val lista = ArrayList<Triple<String, Boolean, () -> Unit>>()
         lista.add(Triple("Notificaciones", Permisos.notificaciones(this)) { pedirNotif() })
         lista.add(Triple("Batería sin restricciones", Permisos.bateria(this)) { ir(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, paq)) })
+        if (d.rol == "familia") lista.add(Triple("Avisos de cada registro", Permisos.registros(this)) { ir(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) })
         if (Build.VERSION.SDK_INT >= 34) lista.add(Triple("Pantalla completa con el teléfono bloqueado", Permisos.pantalla(this)) { ir(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, paq)) })
         if (Build.VERSION.SDK_INT >= 31) lista.add(Triple("Alarmas exactas", Permisos.exactas(this)) { ir(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, paq)) })
         val falta = lista.any { !it.second }
@@ -117,42 +118,47 @@ class AjustesActivity : Activity() {
     private fun ir(i: Intent) { try { startActivity(i) } catch (_: Exception) { try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) {} } }
 
     /* ---- Alarmas ---- */
-    /* ---- Sonido de día y de noche ---- */
-    private val nomTono = HashMap<Boolean, Button>()
+    /* ---- Sonidos: las alarmas de glucosa por un lado, los avisos y esperas por otro, y uno propio para lo que se quiera ---- */
+    private val nomTono = HashMap<String, Button>()
     private lateinit var tarjetaSonidos: View
+    private fun nombreTono(l: String) = if (l.startsWith("x-")) Tonos.COSAS[l.removePrefix("x-")]!!.nombre + "\n♪  " + Tonos.nombre(this, l) else "♪  " + Tonos.nombre(this, l)
+    private fun elegir(l: String) { startActivity(Intent(this, SonidosActivity::class.java).putExtra("lugar", l)) }
     private fun sonidos() {
-        val t = tarjeta(); tarjetaSonidos = t; titulo(t, "Sonido de las alarmas")
-        texto(t, "Uno para el día y otro para la noche. Suenan aunque el teléfono esté en silencio.", 14f, false, R.color.suave)
+        val t0 = tarjeta(); tarjetaSonidos = t0; titulo(t0, "Sonidos")
+        texto(t0, "Suenan aunque el teléfono esté en silencio.", 14f, false, R.color.suave)
         val cual = TextView(this).apply { textSize = 14f; setTextColor(getColor(R.color.ok)) }
         lateinit var horas: Array<Button>
         fun pintarCual() {
             horas[0].text = "De noche desde las ${Datos.hm(d.nocheDesde)}"; horas[1].text = "Hasta las ${Datos.hm(d.nocheHasta)}"
-            cual.text = if (d.nocheDesde == d.nocheHasta) "Las dos horas son iguales: suena siempre el de día." else "Ahora vale el de ${if (d.esNoche()) "noche" else "día"}."
+            cual.text = if (d.nocheDesde == d.nocheHasta) "Las dos horas son iguales: suenan siempre los de día." else "Ahora valen los de ${if (d.esNoche()) "noche" else "día"}."
         }
-        for (noche in listOf(false, true)) {
-            texto(t, if (noche) "NOCHE" else "DÍA", 18f, true).setPadding(0, dp(14), 0, 0)
-            nomTono[noche] = boton(t, "", false) {
-                startActivity(Intent(this, SonidosActivity::class.java).putExtra("noche", noche))
-            }
-            val min = if (noche) Datos.NOCHE_MIN else Datos.DIA_MIN
-            val lb = texto(t, "", 15f, false)
-            fun vol() = if (noche) d.volumenNoche else d.volumenDia
-            fun pintar() { nomTono[noche]!!.text = "♪  " + Tonos.nombre(this@AjustesActivity, noche); lb.text = "Volumen: ${vol()} %" }
-            t.addView(SeekBar(this).apply { max = 100 - min; progress = vol() - min; contentDescription = "Volumen de " + if (noche) "noche" else "día"
-                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(s: SeekBar, v: Int, u: Boolean) { if (u) { if (noche) d.volumenNoche = min + v else d.volumenDia = min + v; pintar() } }
-                    override fun onStartTrackingTouch(s: SeekBar) {}
-                    override fun onStopTrackingTouch(s: SeekBar) { d.anotar("Volumen de ${if (noche) "noche" else "día"}: ${vol()} %") } }) }, LinearLayout.LayoutParams(-1, dp(48)))
-            boton(t, if (noche) "Probar el de noche" else "Probar el de día", false) { GuardianService.arrancar(this, GuardianService.PRUEBA, noche) }
-            pintar()
-        }
-        fun hora(desde: Boolean): Button = boton(t, "", false) {
+        fun hora(desde: Boolean): Button = boton(t0, "", false) {
             val v = if (desde) d.nocheDesde else d.nocheHasta
             TimePickerDialog(this, { _, h, mi -> if (desde) d.nocheDesde = h * 60 + mi else d.nocheHasta = h * 60 + mi; d.anotar("Noche: de ${Datos.hm(d.nocheDesde)} a ${Datos.hm(d.nocheHasta)}"); pintarCual() }, v / 60, v % 60, true).show()
         }
-        texto(t, "HORARIO", 18f, true).setPadding(0, dp(14), 0, 0)
-        horas = arrayOf(hora(true), hora(false))
-        t.addView(cual); pintarCual()
+        horas = arrayOf(hora(true), hora(false)); t0.addView(cual); pintarCual()
+        for ((g, tit, sub) in listOf(Triple("glu", "Alarmas de glucosa", "Baja, alta, bajando o subiendo rápido, sin datos y volver a medir en una HIPO."), Triple("av", "Avisos y esperas", "Los 15 minutos para comer, la segunda dosis y el aviso de las 23:45."))) {
+            val t = tarjeta(); titulo(t, tit); texto(t, sub, 14f, false, R.color.suave)
+            for (noche in listOf(false, true)) {
+                val l = Tonos.delGrupo(g, noche); val cuando = if (noche) "noche" else "día"
+                texto(t, if (noche) "NOCHE" else "DÍA", 18f, true).setPadding(0, dp(14), 0, 0)
+                nomTono[l] = boton(t, nombreTono(l), false) { elegir(l) }
+                val min = if (noche) Datos.NOCHE_MIN else Datos.DIA_MIN
+                val lb = texto(t, "", 15f, false)
+                fun pintar() { lb.text = "Volumen: ${d.volumen(g, noche)} %" }
+                t.addView(SeekBar(this).apply { max = 100 - min; progress = d.volumen(g, noche) - min; contentDescription = "$tit, volumen de $cuando"
+                    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(s: SeekBar, v: Int, u: Boolean) { if (u) { d.ponerVolumen(g, noche, min + v); pintar() } }
+                        override fun onStartTrackingTouch(s: SeekBar) {}
+                        override fun onStopTrackingTouch(s: SeekBar) { d.anotar("Volumen de $cuando${if (g == "av") " (avisos)" else ""}: ${d.volumen(g, noche)} %") } }) }, LinearLayout.LayoutParams(-1, dp(48)))
+                boton(t, if (noche) "Probar el de noche" else "Probar el de día", false) { GuardianService.arrancar(this, GuardianService.PRUEBA, l) }
+                pintar()
+            }
+        }
+        val p = tarjeta(); titulo(p, "Un sonido propio para cada cosa")
+        texto(p, "Opcional. Si no elegís, usa el de su grupo. El volumen es siempre el del grupo.", 14f, false, R.color.suave)
+        for (k in Tonos.COSAS.keys) nomTono["x-$k"] = boton(p, nombreTono("x-$k"), false) { elegir("x-$k") }.apply { textSize = 16f; layoutParams = LinearLayout.LayoutParams(-1, dp(72)).apply { topMargin = dp(10) } }
+        boton(p, "Avisos de cada registro (se elige en Android)", false) { ir(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName).putExtra(Settings.EXTRA_CHANNEL_ID, Avisos.CANALES_REGISTROS[0])) }
     }
     private fun alarmas() {
         val t = tarjeta(); titulo(t, "Alarmas de este celular")

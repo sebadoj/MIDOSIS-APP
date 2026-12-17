@@ -52,4 +52,25 @@ class EvaluadorTest {
         assertTrue(Planilla.direccionOk("https://script.google.com/macros/s/AKfy_cb-1/exec"))
         for (u in listOf("http://script.google.com/macros/s/a/exec", "https://otra.com/exec", "https://script.google.com.otra.com/a/exec", "https://script.google.com/macros/s/a/dev", "")) assertFalse(u, Planilla.direccionOk(u))
     }
+    private fun r(f: String, h: String, t: String, m: String, anu: Boolean = false) = Dia.Reg(f, h, t, m, anu)
+    @Test fun elDiaVaDelPrimeroAlUltimo() {
+        assertEquals("2026-12-17", Dia.de(r("2026-12-18", "00:30", "dosis", "Pre dormir"))); assertEquals("2026-12-17", Dia.de(r("2026-12-18", "04:59", "hipo", "Hipoglicemia")))
+        assertEquals("2026-12-18", Dia.de(r("2026-12-18", "05:00", "lectura", "Lectura capilar"))); assertEquals("2026-12-18", Dia.de(r("2026-12-18", "04:40", "dosis", "Desayuno")))
+        assertEquals("2026-12-17", Dia.de(r("2026-12-18", "05:40", "dosis", "Pre dormir"))); assertEquals("2026-12-17", Dia.de(r("2026-12-17", "23:50", "dosis", "Pre dormir")))
+        assertEquals("2026-12-31", Dia.de(r("2027-01-01", "0:10", "colacion", "Colación"))); assertEquals("2028-02-29", Dia.de(r("2028-03-01", "01:00", "dosis", "Cena · 2ª dosis (grasa)")))
+    }
+    @Test fun avisoDeLaNoche() {
+        val d = "2026-12-17"; val nph = r(d, "22:40", "dosis", "Pre dormir"); val col = r(d, "22:30", "colacion", "Colación")
+        assertEquals(true to true, Dia.falta(listOf(r(d, "08:00", "dosis", "Desayuno"), r(d, "17:00", "colacion", "Colación")), d, true)) // la de la tarde no es la nocturna
+        assertEquals(false to true, Dia.falta(listOf(nph), d, true)); assertEquals(true to false, Dia.falta(listOf(col), d, true)); assertEquals(false to false, Dia.falta(listOf(nph, col), d, true))
+        assertEquals(false to false, Dia.falta(listOf(r("2026-12-18", "00:20", "dosis", "Pre dormir"), r("2026-12-18", "00:10", "colacion", "Colación")), d, true))
+        assertEquals(true to false, Dia.falta(listOf(nph.copy(anulado = true), col), d, true)); assertEquals(false to true, Dia.falta(emptyList(), d, false))
+        assertEquals(true to true, Dia.falta(listOf(r(d, "00:20", "dosis", "Pre dormir"), r(d, "00:10", "colacion", "Colación")), d, true)) // esos son de la noche anterior
+    }
+    @Test fun juntaLecturas() {
+        val h = 60 * M; fun a(vararg t: Long) = org.json.JSONArray(t.map { org.json.JSONArray(listOf(A - it, 100)) })
+        val o = Planilla.juntar(a(25 * h, 20 * h, 7 * h, 5 * h, 1 * h), a(6 * h, 5 * h, 3 * h, 2 * h, 1 * h, 0), A)
+        assertEquals(listOf(20 * h, 7 * h, 6 * h, 5 * h, 3 * h, 2 * h, 1 * h, 0L), (0 until o.length()).map { A - o.getJSONArray(it).getLong(0) })
+        assertEquals(2, Planilla.juntar(org.json.JSONArray(), a(2 * h, 1 * h), A).length())
+    }
 }

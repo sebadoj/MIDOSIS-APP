@@ -26,6 +26,15 @@ class Datos private constructor(c: Context) {
     var cronosUlt: String get() = s.getString("cronosUlt", "{}")!!; set(v) { s.edit().putString("cronosUlt", v).commit() }
     /** Solo en las pruebas: no ir a internet a buscar la página */
     var soloCopia: Boolean get() = s.getBoolean("soloCopia", false); set(v) { s.edit().putBoolean("soloCopia", v).apply() }
+    /** Registros que esperan para ir a la planilla, lo que contestó de los que fueron, y el último problema (ver Cola) */
+    var cola: String get() = s.getString("cola", "[]")!!; set(v) { s.edit().putString("cola", v).commit() }
+    var enviados: String get() = s.getString("enviados", "{}")!!; set(v) { s.edit().putString("enviados", v).commit() }
+    var colaError: String get() = s.getString("colaError", "")!!; set(v) = put("colaError", v)
+    var registrosT: Long get() = s.getLong("registrosT", 0); set(v) { s.edit().putLong("registrosT", v).apply() }
+    /** Aviso de las 23:45 (ver Noche) */
+    var nocheAviso: Boolean get() = s.getBoolean("nocheAviso", true); set(v) { s.edit().putBoolean("nocheAviso", v).apply() }
+    var nocheDia: String get() = s.getString("nocheDia", "")!!; set(v) = put("nocheDia", v)
+    var nocheLocal: String get() = s.getString("nocheLocal", "{}")!!; set(v) = put("nocheLocal", v)
     val conectado get() = url.isNotEmpty() && clave.isNotEmpty()
 
     /** Diferencia entre la hora de la planilla y la del celular. */
@@ -39,14 +48,18 @@ class Datos private constructor(c: Context) {
     var ultimoCiclo: Long get() = s.getLong("ciclo", 0); set(v) { s.edit().putLong("ciclo", v).commit() }
     var ultimaConsultaOk: Long get() = s.getLong("consultaOk", 0); set(v) { s.edit().putLong("consultaOk", v).apply() }
     var cadaMin: Int get() = s.getInt("cada", 1); set(v) { s.edit().putInt("cada", v).apply() }
-    /* ---- Sonido: uno de día y otro de noche. Vacío = la alarma del teléfono. ---- */
+    /* ---- Sonido: uno de día y otro de noche para las alarmas de glucosa, otros dos para los avisos, y uno propio para lo que se quiera (ver Tonos) ---- */
     // De noche arranca con el volumen que ya estaba elegido; de día, más bajo
     var volumenNoche: Int get() = s.getInt("volumenNoche", s.getInt("volumen", 80)).coerceIn(NOCHE_MIN, 100); set(v) { s.edit().putInt("volumenNoche", v).apply() }
     var volumenDia: Int get() = s.getInt("volumenDia", 50).coerceIn(DIA_MIN, 100); set(v) { s.edit().putInt("volumenDia", v).apply() }
-    var tonoNoche: String get() = s.getString("tonoNoche", "")!!; set(v) = put("tonoNoche", v)
-    var tonoDia: String get() = s.getString("tonoDia", "")!!; set(v) = put("tonoDia", v)
-    var tonoNocheNom: String get() = s.getString("tonoNocheNom", "")!!; set(v) = put("tonoNocheNom", v)
-    var tonoDiaNom: String get() = s.getString("tonoDiaNom", "")!!; set(v) = put("tonoDiaNom", v)
+    private fun claveTono(l: String) = when (l) { "noche" -> "tonoNoche"; "dia" -> "tonoDia"; else -> "tono:$l" }
+    /** El elegido para ese lugar. null: nunca se eligió · vacío: la alarma del teléfono */
+    fun tono(l: String): String? = s.getString(claveTono(l), null)
+    fun tonoNom(l: String): String = s.getString(claveTono(l) + "Nom", "")!!
+    fun ponerTono(l: String, uri: String?, nom: String) { s.edit().apply { if (uri == null) { remove(claveTono(l)); remove(claveTono(l) + "Nom") } else { putString(claveTono(l), uri); putString(claveTono(l) + "Nom", nom) } }.commit() }
+    /** Volumen de un grupo (glu = alarmas de glucosa, av = avisos y esperas). El de los avisos arranca igual que el de las alarmas. */
+    fun volumen(g: String, noche: Boolean): Int = if (g == "glu") (if (noche) volumenNoche else volumenDia) else s.getInt("volumen:av-" + if (noche) "noche" else "dia", if (noche) volumenNoche else volumenDia).coerceIn(if (noche) NOCHE_MIN else DIA_MIN, 100)
+    fun ponerVolumen(g: String, noche: Boolean, v: Int) { if (g == "glu") { if (noche) volumenNoche = v else volumenDia = v } else s.edit().putInt("volumen:av-" + if (noche) "noche" else "dia", v).apply() }
     var nocheDesde: Int get() = s.getInt("nocheDesde", 22 * 60); set(v) { s.edit().putInt("nocheDesde", v).apply() }
     var nocheHasta: Int get() = s.getInt("nocheHasta", 8 * 60); set(v) { s.edit().putInt("nocheHasta", v).apply() }
     fun esNoche(): Boolean { val c = java.util.Calendar.getInstance(); return Evaluador.esNoche(c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE), nocheDesde, nocheHasta) }
@@ -55,7 +68,11 @@ class Datos private constructor(c: Context) {
         get() = leer(s.getString("lectura", "")!!)
         set(v) = put("lectura", if (v == null) "" else JSONObject().put("t", v.t).put("v", v.v).put("tr", v.tr).put("nota", v.nota).toString())
 
-    /** [[hora ms, mg/dL], ...] de las últimas horas */
+    /** Lo que contestó la planilla además de las lecturas */
+    var meta: String get() = s.getString("meta", "")!!; set(v) = put("meta", v)
+    /** Cuándo se trajeron las 24 horas enteras */
+    var serieT: Long get() = s.getLong("serieT", 0); set(v) { s.edit().putLong("serieT", v).apply() }
+    /** [[hora ms, mg/dL], ...] de las últimas 24 horas */
     var serie: String get() = s.getString("serie", "[]")!!; set(v) = put("serie", v)
     fun puntos(desde: Long): List<Pair<Long, Int>> {
         val out = ArrayList<Pair<Long, Int>>()

@@ -9,12 +9,12 @@ import android.os.PowerManager
 import org.json.JSONObject
 
 /**
- * Cuentas regresivas de MIDOSIS (comer, segunda dosis, volver a medir en una HIPO). Las pide la web por el puente;
+ * Cuentas regresivas de MIDOSIS (comer, segunda dosis, volver a medir en una HIPO) y el aviso de la noche. Las pide la web por el puente;
  * suenan aunque la app esté cerrada, el teléfono bloqueado o se haya reiniciado.
  * t: cuándo · a, b: título y texto · n: cuántas veces sonó sin que nadie la atienda
  */
 object Cronos {
-    val CLAVES = listOf("comer", "grasa", "hipo15", "famhipo")
+    val CLAVES = listOf("comer", "grasa", "hipo15", "famhipo", "noche")
     private const val VECES = 3
     private const val VIEJA = 60 * Evaluador.MIN // si el teléfono estuvo apagado más de una hora, ya no sirve que suene
 
@@ -37,6 +37,8 @@ object Cronos {
     }
     /** {clave: hora} de lo que todavía no sonó */
     fun pendientes(c: Context): JSONObject { val o = leer(Datos.de(c).cronos); val r = JSONObject(); for (k in CLAVES) o.optJSONObject(k)?.let { if (it.optInt("n") == 0 && it.optLong("t") > System.currentTimeMillis()) r.put(k, it.optLong("t")) }; return r }
+    /** Está puesta, aunque ya haya sonado alguna vez */
+    fun tiene(c: Context, k: String) = leer(Datos.de(c).cronos).has(k)
     fun enHipo(c: Context): Boolean { val p = pendientes(c); return p.has("hipo15") || p.has("famhipo") }
     fun textos(c: Context, k: String): Pair<String, String> { val o = leer(Datos.de(c).cronosUlt).optJSONObject(k); return (o?.optString("a") ?: "MIDOSIS") to (o?.optString("b") ?: "Se cumplió el tiempo.") }
 

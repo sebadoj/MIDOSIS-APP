@@ -34,7 +34,7 @@ class AlarmaActivity : Activity() {
 
     private fun pintar() {
         val a = Alarma.activa ?: run { if (!abriendo) finish(); return }
-        val (arriba, abajo) = when (a.k) { "baja", "prueba", "hipo15", "famhipo" -> 0xFFE5484D.toInt() to 0xFF9E150F.toInt(); "sinDatos" -> 0xFF4A5B6E.toInt() to 0xFF202C39.toInt(); "comer" -> 0xFF15936A.toInt() to 0xFF075A3D.toInt(); else -> 0xFFC96F05.toInt() to 0xFF8A4303.toInt() }
+        val (arriba, abajo) = when (a.k) { "baja", "prueba", "hipo15", "famhipo" -> 0xFFE5484D.toInt() to 0xFF9E150F.toInt(); "sinDatos" -> 0xFF4A5B6E.toInt() to 0xFF202C39.toInt(); "comer" -> 0xFF15936A.toInt() to 0xFF075A3D.toInt(); "noche" -> 0xFF4A62D8.toInt() to 0xFF22307A.toInt(); else -> 0xFFC96F05.toInt() to 0xFF8A4303.toInt() }
         caja.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(arriba, abajo))
         window.statusBarColor = arriba; window.navigationBarColor = abajo
         caja.removeAllViews()
@@ -45,6 +45,7 @@ class AlarmaActivity : Activity() {
         texto(txt, 20f, false)
         val baja = a.k == "baja"
         if (baja || cuenta) boton("Abrir MIDOSIS", true, arriba) { abrirMidosis(a.k) }
+        if (a.k == "noche") boton("Recordar en 15 minutos", false, arriba) { Cronos.programar(applicationContext, "noche", System.currentTimeMillis() + 15 * Evaluador.MIN, tit, txt); Alarma.atender(this) }
         boton(if (baja) "Ya lo estoy tratando · silenciar 15 min" else if (cuenta) "Entendido · apagar" else "Entendido", !baja && !cuenta, arriba) { Alarma.atender(this) }
     }
 

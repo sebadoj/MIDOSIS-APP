@@ -93,6 +93,9 @@ class MainActivity : Activity() {
         if (k != null && k != "prueba") js("__midosisNativo.evento(${JSONObject.quote(k)})") else if (k == null) js("__midosisNativo.callada()")
         sonaba = k
     }
+    /** Lo que cuenta el guardián, con MIDOSIS a la vista */
+    fun glucosa() { mano.post { if (lista) js("__midosisNativo.glucosa&&__midosisNativo.glucosa()") } }
+    fun enviado(err: String) { mano.post { if (lista) js("__midosisNativo.enviado&&__midosisNativo.enviado(${JSONObject.quote(err)})") } }
     fun avisar() { mano.post { if (lista) js("__midosisNativo.aviso()") } }
     private fun js(t: String) { mano.post { try { web.evaluateJavascript(t, null) } catch (_: Exception) {} } }
 
@@ -189,7 +192,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun conectar(url: String, clave: String, rol: String) {
             if (!Planilla.direccionOk(url) || clave.isEmpty() || rol !in listOf("principal", "familia")) return
             if (url == d.url && clave == d.clave && rol == d.rol) return
-            if (url != d.url) { d.lectura = null; d.serie = "[]" }
+            if (url != d.url) { d.lectura = null; d.serie = "[]"; d.serieT = 0; d.meta = ""; d.nocheDia = ""; Guardados.borrar(applicationContext) }
             if (rol != d.rol || url != d.url) d.avisoT = 0
             d.url = url; d.clave = clave; d.rol = rol; d.anotar("Conectado desde MIDOSIS ($rol)")
             mano.post { pedirNotif(); Latido.programar(this@MainActivity); GuardianService.arrancar(this@MainActivity) }
@@ -200,6 +203,24 @@ class MainActivity : Activity() {
             d.prefs = Prefs(o.optInt("baja", p.baja), o.optInt("alta", p.alta), o.optInt("bajando", p.bajando), o.optInt("subiendo", p.subiendo), o.optInt("sinDatos", p.sinDatos))
             if (d.prefs != p) { d.anotar("Alarmas: ${d.prefs}"); mano.post { GuardianService.arrancar(this@MainActivity) } }
         }
+        /* Un solo motor: la página no habla con la planilla, se lo pide al guardián */
+        @JavascriptInterface fun pedir(n: String, metodo: String, url: String, cuerpo: String, ms: String) {
+            val t = (ms.toIntOrNull() ?: 25_000).coerceIn(5_000, 180_000)
+            Red.correr(applicationContext, t / 1000L + 15) {
+                val r = try { Planilla.red(url, if (metodo == "POST") "POST" else "GET", cuerpo, t) } catch (_: Exception) { null }
+                js("window.__midosisRed&&__midosisRed(${JSONObject.quote(n)},${if (r == null) "null" else JSONObject.quote(r)})")
+            }
+        }
+        @JavascriptInterface fun glucosa() = Planilla.paraPagina(d)
+        @JavascriptInterface fun refrescar() { mano.post { if (!GuardianService.arrancar(this@MainActivity)) Red.correr(applicationContext, 60) { GuardianService.pasada(applicationContext); glucosa_() } } }
+        private fun glucosa_() { this@MainActivity.glucosa() }
+        @JavascriptInterface fun encolar(id: String, r: String) { Cola.encolar(applicationContext, id, r) }
+        @JavascriptInterface fun sacar(id: String) = Cola.sacar(applicationContext, id)
+        @JavascriptInterface fun enviados() = Cola.resultados(applicationContext)
+        @JavascriptInterface fun vistos(ids: String) { Cola.vistos(applicationContext, ids.split(",")) }
+        @JavascriptInterface fun registros(desde: String) = Guardados.leer(applicationContext, desde.toLongOrNull() ?: 0L)
+        @JavascriptInterface fun noche(t: String) { Noche.contar(applicationContext, t) }
+        @JavascriptInterface fun avisoNoche(si: Boolean) { if (d.nocheAviso != si) { d.nocheAviso = si; d.anotar("Aviso de las 23:45: ${if (si) "prendido" else "apagado"}"); if (!si) Cronos.cancelar(applicationContext, "noche") } }
         @JavascriptInterface fun cronos() = Cronos.pendientes(this@MainActivity).toString()
         @JavascriptInterface fun programar(k: String, t: String, a: String, b: String) { Cronos.programar(applicationContext, k, t.toLongOrNull() ?: return, a, b) }
         @JavascriptInterface fun cancelar(k: String) { Cronos.cancelar(applicationContext, k) }
@@ -227,7 +248,7 @@ class MainActivity : Activity() {
     companion object {
         const val DIRECCION = "https://sebadoj.github.io/DOSIS/"
         /** Versión de la web que viene adentro (assets/web). Cambiarla junto con la copia. */
-        private const val WEB = 26
+        private const val WEB = 27
         private const val CAMARA = 21; private const val ARCHIVO = 22
         @Volatile private var usarCopia = false
         /** MIDOSIS a la vista, si lo está. */

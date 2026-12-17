@@ -22,6 +22,7 @@ object Avisos {
     private const val CH_ALARMA = "alarma_v1"
     private const val CH_REGISTROS = "registros_v1"
     private const val CH_HIPO = "registros_hipo_v1"
+    val CANALES_REGISTROS = listOf(CH_REGISTROS, CH_HIPO)
 
     fun nm(c: Context) = c.getSystemService(NotificationManager::class.java)!!
 

@@ -24,9 +24,10 @@ import android.widget.ListView
 import android.widget.TextView
 import kotlin.concurrent.thread
 
-/** Elegir el sonido de día o de noche: los que trae MIDOSIS, los del teléfono o un archivo. Al tocar uno, se escucha al volumen elegido. */
+/** Elegir el sonido de un lugar (ver Tonos): los que trae MIDOSIS, los del teléfono o un archivo. Al tocar uno, se escucha al volumen elegido. */
 class SonidosActivity : Activity() {
-    private val noche by lazy { intent.getBooleanExtra("noche", false) }
+    private val lugar by lazy { intent.getStringExtra("lugar") ?: "dia" }
+    private val propio by lazy { lugar.startsWith("x-") }
     private val d by lazy { Datos.de(this) }
     private val mano = Handler(Looper.getMainLooper())
     private var filas: List<Any> = emptyList() // String = título de grupo · Tono · Runnable con nombre (Accion)
@@ -41,9 +42,9 @@ class SonidosActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        elegido = Tono(Tonos.nombre(this, noche), Tonos.uri(this, noche))
+        elegido = Tono(Tonos.nombre(this, lugar), Tonos.uri(this, lugar))
         val raiz = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(12)) }
-        raiz.addView(texto(if (noche) "Sonido de noche" else "Sonido de día", 26f, true))
+        raiz.addView(texto(Tonos.titulo(lugar), 26f, true))
         raiz.addView(texto("Tocá uno para escucharlo.", 15f, false, R.color.suave))
         lista = ListView(this).apply { divider = null; isVerticalScrollBarEnabled = true; adapter = adaptador; contentDescription = "Sonidos"
             setOnItemClickListener { _, _, i, _ -> when (val x = filas[i]) { is Tono -> { elegido = x; msg.text = ""; adaptador.notifyDataSetChanged(); tocar(x) }; is Accion -> { callar(); x.f() } } } }
@@ -59,6 +60,7 @@ class SonidosActivity : Activity() {
     }
     private fun armar(a: List<Tono>, r: List<Tono>, n: List<Tono>, cargando: Boolean) {
         val l = ArrayList<Any>()
+        if (propio) { l.add("SIN UNO PROPIO"); l.add(Tono(Tonos.igual(lugar), Tonos.IGUAL)) }
         l.add("DE MIDOSIS"); l.addAll(Tonos.propios)
         l.add(if (cargando) "ALARMAS DEL TELÉFONO · BUSCANDO…" else "ALARMAS DEL TELÉFONO"); l.add(Tono("El de la alarma del teléfono", "")); l.addAll(a)
         if (r.isNotEmpty()) { l.add("TONOS DE LLAMADA"); l.addAll(r) }
@@ -81,7 +83,7 @@ class SonidosActivity : Activity() {
     }
     private fun guardar() {
         callar(); usar.isEnabled = false; msg.text = ""; val t = elegido
-        thread { val ok = Tonos.elegir(applicationContext, noche, t); runOnUiThread { usar.isEnabled = true; if (ok) finish() else msg.text = "Ese sonido no se puede usar. Elegí otro: sigue el de antes." } }
+        thread { val ok = Tonos.elegir(applicationContext, lugar, t); runOnUiThread { usar.isEnabled = true; if (ok) finish() else msg.text = "Ese sonido no se puede usar. Elegí otro: sigue el de antes." } }
     }
 
     private fun tocar(t: Tono) {
@@ -90,10 +92,12 @@ class SonidosActivity : Activity() {
         val am = getSystemService(AudioManager::class.java); val m = MediaPlayer()
         try {
             m.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-            if (t.uri.isEmpty()) m.setDataSource(this, Settings.System.DEFAULT_ALARM_ALERT_URI) else Tonos.poner(this, m, t.uri)
+            val noche = if (propio) d.esNoche() else lugar.endsWith("noche"); val g = Tonos.grupoDeLugar(lugar); val del = Tonos.delGrupo(g, noche)
+            val u = if (t.uri == Tonos.IGUAL) Tonos.uri(this, del) else t.uri
+            if (u.isEmpty()) m.setDataSource(this, Settings.System.DEFAULT_ALARM_ALERT_URI) else if (t.uri == Tonos.IGUAL) Tonos.ponerElegido(this, m, del) else Tonos.poner(this, m, u)
             m.isLooping = true; m.prepare()
             volumenAntes = am.getStreamVolume(AudioManager.STREAM_ALARM)
-            am.setStreamVolume(AudioManager.STREAM_ALARM, maxOf(1, Math.round(am.getStreamMaxVolume(AudioManager.STREAM_ALARM) * (if (noche) d.volumenNoche else d.volumenDia) / 100f)), 0)
+            am.setStreamVolume(AudioManager.STREAM_ALARM, maxOf(1, Math.round(am.getStreamMaxVolume(AudioManager.STREAM_ALARM) * d.volumen(g, noche) / 100f)), 0)
             m.start(); musica = m; mano.postDelayed(parar, 8_000)
         } catch (_: Exception) { m.release(); callar(); msg.text = "Ese sonido no se puede abrir. Elegí otro." }
     }

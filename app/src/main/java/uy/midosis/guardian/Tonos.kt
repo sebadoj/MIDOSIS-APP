@@ -26,28 +26,51 @@ object Tonos {
         out.distinctBy { it.nombre }.sortedBy { it.nombre.lowercase() }
     } catch (e: Exception) { Datos.de(c).anotar("No se pudieron leer los sonidos del teléfono: ${e.javaClass.simpleName}"); emptyList() }
 
-    /** Copia propia del elegido: suena igual recién prendido el teléfono, y aunque lo borren o una actualización lo cambie de lugar. */
-    private fun copia(c: Context, noche: Boolean) = File(c.createDeviceProtectedStorageContext().filesDir, if (noche) "tono-noche" else "tono-dia")
+    /*
+     * Dónde se usa cada sonido ("lugar"):
+     *   dia, noche          alarmas de glucosa
+     *   av-dia, av-noche    avisos y esperas: los 15 minutos para comer, la segunda dosis, el aviso de las 23:45
+     *   x-baja, x-comer...  uno propio para esa cosa, a cualquier hora. Sin elegir, usa el de su grupo.
+     */
+    class Cosa(val nombre: String, val grupo: String)
+    val COSAS = linkedMapOf(
+        "baja" to Cosa("Glucosa baja", "glu"), "alta" to Cosa("Glucosa alta", "glu"), "sinDatos" to Cosa("Sin datos del sensor", "glu"), "hipo" to Cosa("HIPO: volver a medir", "glu"),
+        "comer" to Cosa("A comer (15 minutos)", "av"), "grasa" to Cosa("Segunda dosis", "av"), "noche" to Cosa("Aviso de las 23:45", "av"))
+    const val IGUAL = "igual" // sacar el propio y volver al del grupo
+    private fun cosa(k: String) = when (k) { "bajando" -> "baja"; "subiendo" -> "alta"; "hipo15", "famhipo" -> "hipo"; else -> k }
+    fun grupo(k: String) = COSAS[cosa(k)]?.grupo ?: "glu"
+    fun grupoDeLugar(l: String) = if (l.startsWith("x-")) grupo(l.removePrefix("x-")) else if (l.startsWith("av-")) "av" else "glu"
+    fun delGrupo(g: String, noche: Boolean) = (if (g == "av") "av-" else "") + if (noche) "noche" else "dia"
+    /** El que suena para esa alarma a esa hora */
+    fun lugarDe(c: Context, k: String, noche: Boolean) = "x-${cosa(k)}".let { if (Datos.de(c).tono(it) != null) it else delGrupo(grupo(k), noche) }
+    private val LUGARES get() = listOf("dia", "noche", "av-dia", "av-noche") + COSAS.keys.map { "x-$it" }
+    fun titulo(l: String) = when (l) { "dia" -> "Alarmas de glucosa, de día"; "noche" -> "Alarmas de glucosa, de noche"; "av-dia" -> "Avisos y esperas, de día"; "av-noche" -> "Avisos y esperas, de noche"; else -> COSAS[l.removePrefix("x-")]?.nombre ?: "Sonido" }
+    private fun deFabrica(l: String) = if (l.startsWith("av-")) P + "reloj_digital" else "" // distinto del de las alarmas desde el primer día
 
-    fun uri(c: Context, noche: Boolean) = Datos.de(c).let { if (noche) it.tonoNoche else it.tonoDia }
-    fun nombre(c: Context, noche: Boolean): String {
-        val d = Datos.de(c); val u = uri(c, noche)
+    /** Copia propia del elegido: suena igual recién prendido el teléfono, y aunque lo borren o una actualización lo cambie de lugar. */
+    private fun copia(c: Context, l: String) = File(c.createDeviceProtectedStorageContext().filesDir, "tono-$l")
+
+    fun uri(c: Context, l: String) = Datos.de(c).tono(l) ?: if (l.startsWith("x-")) IGUAL else deFabrica(l)
+    fun nombre(c: Context, l: String): String {
+        val u = uri(c, l)
         return when {
+            u == IGUAL -> igual(l)
             u.isEmpty() -> "El de la alarma del teléfono"
             u.startsWith(P) -> recursos[u.removePrefix(P)]?.first ?: "El de la alarma del teléfono"
-            else -> (if (noche) d.tonoNocheNom else d.tonoDiaNom).ifEmpty { try { RingtoneManager.getRingtone(c, Uri.parse(u))?.getTitle(c) } catch (_: Exception) { null } ?: "Tono elegido" }
+            else -> Datos.de(c).tonoNom(l).ifEmpty { try { RingtoneManager.getRingtone(c, Uri.parse(u))?.getTitle(c) } catch (_: Exception) { null } ?: "Tono elegido" }
         }
     }
+    fun igual(l: String) = if (grupoDeLugar(l) == "av") "El de los avisos y esperas" else "El de las alarmas de glucosa"
 
     /** Lo deja elegido. false: no se puede usar (no se abre, o pesa demasiado), y queda el de antes. Tarda: fuera del hilo principal. */
-    fun elegir(c: Context, noche: Boolean, t: Tono): Boolean {
-        val d = Datos.de(c); val f = copia(c, noche)
-        if (t.uri.isEmpty() || t.uri.startsWith(P)) f.delete() else if (!copiar(c, t.uri, f)) return false
-        if (noche) { d.tonoNocheNom = t.nombre; d.tonoNoche = t.uri } else { d.tonoDiaNom = t.nombre; d.tonoDia = t.uri }
-        d.anotar("Tono de ${if (noche) "noche" else "día"}: ${t.nombre}"); return true
+    fun elegir(c: Context, l: String, t: Tono): Boolean {
+        val d = Datos.de(c); val f = copia(c, l)
+        if (t.uri == IGUAL) { f.delete(); d.ponerTono(l, null, "") }
+        else { if (t.uri.isEmpty() || t.uri.startsWith(P)) f.delete() else if (!copiar(c, t.uri, f)) return false; d.ponerTono(l, t.uri, t.nombre) }
+        d.anotar("${if (l == "dia") "Tono de día" else if (l == "noche") "Tono de noche" else "Tono · " + titulo(l)}: ${t.nombre}"); return true
     }
     /** Para los elegidos con la versión anterior, que no guardaba la copia. */
-    fun asegurar(c: Context) { for (n in listOf(true, false)) { val u = uri(c, n); if (u.startsWith("content:") && !copia(c, n).exists()) copiar(c, u, copia(c, n)) } }
+    fun asegurar(c: Context) { for (l in LUGARES) { val u = uri(c, l); if (u.startsWith("content:") && !copia(c, l).exists()) copiar(c, u, copia(c, l)) } }
 
     private fun copiar(c: Context, uri: String, f: File): Boolean {
         val tmp = File(f.path + ".tmp"); var m: MediaPlayer? = null
@@ -63,6 +86,6 @@ object Tonos {
         if (uri.startsWith(P)) { val r = recursos[uri.removePrefix(P)] ?: throw Exception("no está"); c.resources.openRawResourceFd(r.second).use { m.setDataSource(it.fileDescriptor, it.startOffset, it.length) } }
         else m.setDataSource(c, Uri.parse(uri))
     }
-    fun ponerElegido(c: Context, m: MediaPlayer, noche: Boolean) { val u = uri(c, noche); val f = copia(c, noche); if (!u.startsWith(P) && f.exists()) m.setDataSource(f.path) else poner(c, m, u) }
+    fun ponerElegido(c: Context, m: MediaPlayer, l: String) { val u = uri(c, l); val f = copia(c, l); if (!u.startsWith(P) && f.exists()) m.setDataSource(f.path) else poner(c, m, u) }
     const val RESPALDO = P + "urgente"
 }

@@ -24,7 +24,7 @@ object Alarma {
     fun escuchar(f: () -> Unit) { escuchas.add(f) }
     fun dejar(f: () -> Unit) { escuchas.remove(f) }
     private fun avisar() { escuchas.forEach { it() } }
-    private val orden = listOf("baja", "hipo15", "famhipo", "bajando", "grasa", "comer", "alta", "subiendo", "sinDatos", "prueba")
+    private val orden = listOf("baja", "hipo15", "famhipo", "bajando", "grasa", "comer", "alta", "subiendo", "noche", "sinDatos", "prueba")
     private val mano = Handler(Looper.getMainLooper())
     private var musica: MediaPlayer? = null
     private var fin: Runnable? = null
@@ -33,8 +33,8 @@ object Alarma {
 
     private val ATRIB = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
 
-    /** noche: null = según la hora; en las pruebas se elige cuál se quiere oír. */
-    fun sonar(c0: Context, k: String, l: Lectura, noche: Boolean? = null) {
+    /** lugar: solo en las pruebas, cuál se quiere oír (ver Tonos). Si no, el que toca por la hora y por lo que suena. */
+    fun sonar(c0: Context, k: String, l: Lectura, lugar: String? = null) {
         val c = c0.applicationContext
         mano.post {
             val a = activa
@@ -47,13 +47,14 @@ object Alarma {
             if (a != null && a.k != k && a.k in Cronos.CLAVES) Cronos.otraVez(c, a.k, 1, false)
             callar(c)
             activa = Activa(k, l, System.currentTimeMillis())
-            val seg = when (k) { "baja", "hipo15", "famhipo" -> 120L; "comer", "grasa" -> 60L; "sinDatos" -> 45L; "prueba" -> 60L; else -> 30L }
+            val seg = when (k) { "baja", "hipo15", "famhipo" -> 120L; "comer", "grasa", "noche" -> 60L; "sinDatos" -> 45L; "prueba" -> 60L; else -> 30L }
             despierto = c.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "midosis:alarma").apply { acquire((seg + 5) * 1000) }
-            val n = noche ?: Datos.de(c).esNoche()
-            Datos.de(c).anotar("ALARMA $k ${if (k in Cronos.CLAVES) "" else "${Evaluador.valor(l)} (lectura de las ${Datos.hora(l.t)}) "}· sonido de ${if (n) "noche" else "día"}")
+            val n = if (lugar != null) lugar.endsWith("noche") else Datos.de(c).esNoche()
+            val donde = lugar ?: Tonos.lugarDe(c, k, n); val grupo = if (lugar != null) Tonos.grupoDeLugar(lugar) else Tonos.grupo(k)
+            Datos.de(c).anotar("ALARMA $k ${if (k in Cronos.CLAVES) "" else "${Evaluador.valor(l)} (lectura de las ${Datos.hora(l.t)}) "}· sonido de ${if (n) "noche" else "día"}${if (grupo == "av") " (avisos)" else ""}${if (donde.startsWith("x-")) " (propio)" else ""}")
             Avisos.nm(c).cancel(Avisos.ALARMA) // para que vuelva a abrir la pantalla completa
             Avisos.nm(c).cancel(Avisos.PASADA); AlarmaService.mostrar(c)
-            sonido(c, n); vibrar(c, k)
+            sonido(c, donde, grupo, n); vibrar(c, k)
             fin = Runnable { vencida(c) }.also { mano.postDelayed(it, seg * 1000) }
             avisar()
         }
@@ -80,16 +81,16 @@ object Alarma {
         callar(c); activa = null; AlarmaService.sacar(); Avisos.nm(c).cancel(Avisos.ALARMA)
         val d = Datos.de(c)
         d.anotar("ALARMA ${a.k} sin atender")
-        if (a.k in Cronos.CLAVES) Cronos.otraVez(c, a.k, 3, true)
+        if (a.k in Cronos.CLAVES && !(a.k == "noche" && d.rol == "familia")) Cronos.otraVez(c, a.k, 3, true) // el de la noche, a la familia, una sola vez
         if (a.k == "baja") d.guardarAvisado(d.avisado().also { Evaluador.reintentarBaja(it, d.ahora()) })
         Avisos.nm(c).notify(Avisos.PASADA, Avisos.alarma(c, a.k, a.l, false)) // queda el aviso, sin sonido
         avisar()
     }
 
-    private fun sonido(c: Context, noche: Boolean) {
+    private fun sonido(c: Context, lugar: String, grupo: String, noche: Boolean) {
         val d = Datos.de(c); val am = c.getSystemService(AudioManager::class.java)
         try {
-            val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM); val quiero = Math.max(1, Math.round(max * (if (noche) d.volumenNoche else d.volumenDia) / 100f))
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM); val quiero = Math.max(1, Math.round(max * d.volumen(grupo, noche) / 100f))
             volumenAntes = am.getStreamVolume(AudioManager.STREAM_ALARM)
             am.setStreamVolume(AudioManager.STREAM_ALARM, quiero, 0)
         } catch (e: Exception) { volumenAntes = -1; Datos.de(c).anotar("No se pudo subir el volumen de alarma") }
@@ -98,7 +99,7 @@ object Alarma {
             return try { m.setAudioAttributes(ATRIB); f(m); m.isLooping = true; m.setWakeMode(c, PowerManager.PARTIAL_WAKE_LOCK); m.prepare(); m.start(); musica = m; true } catch (e: Exception) { m.release(); false }
         }
         // El elegido; si no se puede abrir (lo borraron), los del sistema; y si el teléfono no da ninguno, uno de los propios
-        if (Tonos.uri(c, noche).isNotEmpty()) { if (probar { Tonos.ponerElegido(c, it, noche) }) return; d.anotar("No se pudo abrir el tono elegido: suena el del teléfono") }
+        if (Tonos.uri(c, lugar).isNotEmpty()) { if (probar { Tonos.ponerElegido(c, it, lugar) }) return; d.anotar("No se pudo abrir el tono elegido: suena el del teléfono") }
         for (u in listOf(Settings.System.DEFAULT_ALARM_ALERT_URI, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))) if (u != null && probar { it.setDataSource(c, u) }) return
         if (probar { Tonos.poner(c, it, Tonos.RESPALDO) }) return
         // Sin ningún tono en el teléfono: un pitido propio

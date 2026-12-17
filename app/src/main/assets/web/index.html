@@ -132,6 +132,9 @@ body.nativo .no-nativo{display:none!important}
 .ta-cuando .num-in{width:100%;text-align:center;font-size:17px}
 #view-tarde .card>*+*{margin-top:16px}
 .reg-falto{margin:12px 0}
+/* ===== v27 ===== */
+.hist-row .tag.mad{background:var(--accent-soft);color:var(--accent)}
+#ov-noche .actions{margin-top:12px}
 </style>
 <style>
 /* Layout: una columna. Inicio (comidas + tablas) o pantalla de comida con título grande. Avisos y resultado como capas encima. */
@@ -1098,10 +1101,11 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
         <div class="glu-al"><span class="t"><b>Bajando rápido ↓</b><span>Flecha para abajo</span></span><span></span><button class="switch fx" type="button" role="switch" id="gs-bajando" aria-checked="true" aria-label="Alarma de bajando rápido"></button></div>
         <div class="glu-al"><span class="t"><b>Subiendo rápido ↑</b><span>Flecha para arriba</span></span><span></span><button class="switch fx" type="button" role="switch" id="gs-subiendo" aria-checked="false" aria-label="Alarma de subiendo rápido"></button></div>
         <div class="glu-al"><span class="t"><b>Sin datos</b><span>Minutos sin lecturas nuevas</span></span><input class="num-in" id="ga-sinDatos" type="text" inputmode="numeric" maxlength="3" aria-label="Alarma sin datos: minutos"><button class="switch fx" type="button" role="switch" id="gs-sinDatos" aria-checked="true" aria-label="Alarma sin datos"></button></div>
+        <div class="glu-al"><span class="t"><b>Aviso de las 23:45</b><span>Si falta la colación o la NPH de la noche</span></span><span></span><button class="switch fx" type="button" role="switch" id="gs-noche" aria-checked="true" aria-label="Aviso de las 23:45"></button></div>
       </div>
       <p class="hint" id="ga-msg" role="status"></p>
       <button class="btn block fx" type="button" id="ga-probar" style="font-size:16px;padding:13px">Probar cómo suena</button>
-      <button class="btn block fx solo-nativo" type="button" id="glu-son" style="font-size:16px;padding:13px">Sonido y volumen de día y de noche</button>
+      <button class="btn block fx solo-nativo" type="button" id="glu-son" style="font-size:16px;padding:13px">Elegir los sonidos</button>
       <p class="hint">Las alarmas de la app del sensor tienen que quedar prendidas: las de MIDOSIS dependen de internet y pueden llegar unos minutos después.</p>
     </section>
 
@@ -1135,13 +1139,13 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
         <button class="chip fx" type="button" id="nat-aj">Sonidos, permisos y diagnóstico</button>
         <button class="chip fx" type="button" id="nat-quien">Quién usa este celular</button>
       </div>
-      <p class="hint bad" id="nat-script" hidden>Para recibir acá los avisos de cada registro falta instalar en la planilla el script de la versión 26.</p>
+      <p class="hint bad" id="nat-script" hidden>Para recibir acá los avisos de cada registro falta instalar en la planilla el script de la versión 27.</p>
     </div>
 
     <div class="group" id="grp-sync">
       <div class="label">Registro familiar</div>
       <span class="sync-chip" id="sync-chip" hidden></span>
-      <p class="hint">Guarda cada dosis en la planilla de Google compartida y avisa por mail a la familia. Desde los celulares de la familia se pueden corregir registros, agregar alimentos y cambiar las dosis fijas (con contraseña); los cambios llegan a todos.</p>
+      <p class="hint">Guarda cada dosis en la planilla de Google compartida y avisa en los celulares de la familia. Desde los celulares de la familia se pueden corregir registros, agregar alimentos y cambiar las dosis fijas (con contraseña); los cambios llegan a todos.</p>
       <div class="chips" role="group" aria-label="Uso del registro">
         <button class="chip fx" type="button" data-sync-rol="off" aria-pressed="true">Apagado</button>
         <button class="chip fx" type="button" data-sync-rol="principal" aria-pressed="false">Usuario principal</button>
@@ -1575,6 +1579,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
           <label>Día<input class="num-in" id="ta-fecha" type="date"></label>
           <label>Hora<input class="num-in" id="ta-hora" type="time"></label>
         </div>
+        <p class="hint" id="ta-dia" role="status" hidden></p>
         <div class="ta-tipos" id="ta-comida" role="group" aria-label="Qué comida"></div>
         <div id="ta-gly">
           <div class="gly">
@@ -1754,6 +1759,24 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
       <p id="done-sub"></p>
       <p id="done-sync" hidden></p>
       <button class="btn primary block fx" id="btn-home" type="button">Volver al inicio</button>
+    </div>
+  </div>
+</div>
+
+<!-- v27 · AVISO DE LA NOCHE (23:45): falta la NPH o la colación -->
+<div class="overlay" id="ov-noche" role="alertdialog" aria-modal="true" aria-labelledby="no-title" aria-describedby="no-sub" data-sonando="0" hidden>
+  <div class="sheet">
+    <div class="warn-ico"><svg class="ico" aria-hidden="true"><use href="#i-moon"/></svg></div>
+    <h3 id="no-title">Falta registrar la NPH</h3>
+    <p id="no-sub"></p>
+    <div class="group" style="gap:10px">
+      <button class="btn primary block fx" id="no-nph" type="button">Registrar la NPH</button>
+      <button class="btn primary block fx" id="no-col" type="button">Registrar la colación</button>
+      <button class="btn block fx" id="no-tarde" type="button">Ya lo hice: cargarlo con su hora</button>
+    </div>
+    <div class="actions">
+      <button class="btn fx" id="no-cerrar" type="button">Cerrar</button>
+      <button class="btn fx" id="no-luego" type="button">En 15 min</button>
     </div>
   </div>
 </div>
@@ -2087,7 +2110,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   var $ = function(id){return document.getElementById(id)};
   var root = document.documentElement;
   var body = document.body;
-  var APP_VERSION = '26';
+  var APP_VERSION = '27';
   var APP_DATE = '20261217';
   var KEY = 'midosis-ajustes-v4';     // v10: carbohidratos + escala nueva de corrección
   var V3KEY = 'mi2sis-ajustes-v3';
@@ -2240,18 +2263,39 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   function windowText(key){ return fmtMin(MEALS[key].from) + ' a ' + fmtMin(MEALS[key].to); }
   function todayKey(){ var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 
+  /* ---------- v27 · El día va del primer registro al último ----------
+     Lo que se anota pasada la medianoche (la NPH, la colación, una HIPO de madrugada) es del día que está terminando.
+     El día nuevo empieza a las 5:00, o antes si ya se registró el Desayuno. La fecha y la hora de cada registro no se tocan:
+     las cuentas de horas (2 h desde la última RAPI, segunda dosis, etc.) siguen usando la hora de verdad.
+     La misma cuenta está en Codigo.gs (diaDe_) y en la app (Noche.kt): si se cambia una, cambiar las tres. */
+  var CORTE_DIA = 5 * 60, NOCHE_MIN = 23 * 60 + 45;
+  function minDeHora(h){ var m = /^(\d{1,2}):(\d{2})$/.exec(String(h || '')); return m ? +m[1] * 60 + +m[2] : null; }
+  function diaDe(r){
+    var m = minDeHora(r.hora);
+    if(m === null || r.momento === 'Desayuno' || !/^\d{4}-\d{2}-\d{2}$/.test(String(r.fecha || ''))) return r.fecha;
+    return m < CORTE_DIA || (r.momento === 'Pre dormir' && m < 12 * 60) ? shiftDay(r.fecha, -1) : r.fecha;
+  }
+  function diaHoy(){
+    var h = todayKey();
+    return nowMin() >= CORTE_DIA || (log && log.day === h && log.items.desayuno) ? h : shiftDay(h, -1);
+  }
+  function abrirDia(key){ // antes de anotar una comida en el día
+    ensureToday();
+    if(key === 'desayuno' && log.day !== todayKey()){ log = {day:todayKey(), items:{}}; saveLog(); }
+  }
+
   /* ---------- Registro del día: se reinicia al empezar el día siguiente ---------- */
   function loadLog(){
     try{
       var raw = localStorage.getItem(LOGKEY);
-      if(raw){ var p = JSON.parse(raw); if(p && p.day === todayKey() && p.items) return p; }
+      if(raw){ var p = JSON.parse(raw); if(p && p.items && (p.day === diaHoy() || (p.day === todayKey() && p.items.desayuno))) return p; }
     }catch(e){}
-    return {day:todayKey(), items:{}};
+    return {day:diaHoy(), items:{}};
   }
   var log = loadLog();
   function saveLog(){ try{ localStorage.setItem(LOGKEY, JSON.stringify(log)); }catch(e){} }
   function ensureToday(){
-    if(log.day !== todayKey()){ log = {day:todayKey(), items:{}}; saveLog(); }
+    if(log.day !== diaHoy()){ log = {day:diaHoy(), items:{}}; saveLog(); }
   }
 
   /* ---------- Ajustes ---------- */
@@ -2762,8 +2806,10 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     });
   }
   // Actualiza en el lugar (hora, "Ahora" y "Listo"); si cambió el día, los "Listo" se limpian
+  var diaVisto = '';
   function updateHome(){
     ensureToday();
+    if(diaVisto !== log.day){ var antesD = diaVisto; diaVisto = log.day; if(antesD && regDay === antesD){ regDay = diaHoy(); renderHist(); } } // REGISTRO en "hoy" pasa solo al día nuevo
     var m = nowMin();
     $('now').textContent = nowStr();
     var hh = new Date().getHours();
@@ -2773,7 +2819,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     $('prog-txt').textContent = hechas + ' de ' + ORDER.length + ' registradas hoy';
     ALL.forEach(function(key){
       var b = rowEls[key];
-      var isNow = !MEALS[key].soloCorr && inWindow(key, m);
+      var isNow = !MEALS[key].soloCorr && (inWindow(key, m) || (key === 'dormir' && m < CORTE_DIA && log.day !== todayKey()));
       var done = log.items[key];
       b.classList.toggle('now', isNow && !done);
       b.classList.toggle('done', !!done);
@@ -2793,7 +2839,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     body.classList.add('modal-open');
     if(focusEl) setTimeout(function(){ focusEl.focus(); }, 40);
   }
-  var OVS = ['ov-warn','ov-result','ov-timer','ov-eat','ov-htimer','ov-halarm','ov-fine','ov-hnot','ov-colok','ov-pw','ov-chg','ov-alim','ov-foto','ov-gtimer','ov-galarm','ov-g2','ov-edit','ov-af','ov-tend','ov-menu','ov-bot','ov-glu','ov-mudar'];
+  var OVS = ['ov-warn','ov-result','ov-timer','ov-eat','ov-htimer','ov-halarm','ov-fine','ov-hnot','ov-colok','ov-pw','ov-chg','ov-alim','ov-foto','ov-gtimer','ov-galarm','ov-g2','ov-edit','ov-af','ov-tend','ov-menu','ov-bot','ov-glu','ov-mudar','ov-noche'];
   function syncModal(){
     var any = OVS.some(function(id){ var el = $(id); return el && !el.hidden; });
     body.classList.toggle('modal-open', any);
@@ -2828,7 +2874,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
       if(enHora.length) msgs.push('Son las ' + nowStr() + ' y es horario de ' + MEALS[enHora[0]].name + '. La corrección fuera de hora no incluye la RAPI por carbohidratos de la comida. ¿Querés seguir igual?');
     }
     if(off) msgs.push('Son las ' + nowStr() + ' y el horario de ' + MEALS[key].name + ' es de ' + windowText(key) + '. ¿Querés registrarlo igual?');
-    if(log.items[key]) msgs.push('Ya registraste ' + MEALS[key].name + ' hoy a las ' + log.items[key].t + '. Inyectarte de nuevo puede ser doble dosis.');
+    if(log.items[key] && !(key === 'desayuno' && log.day !== todayKey())) msgs.push('Ya registraste ' + MEALS[key].name + ' hoy a las ' + log.items[key].t + '. Inyectarte de nuevo puede ser doble dosis.');
     if(msgs.length){
       var box = $('warn-msgs');
       box.innerHTML = '';
@@ -3099,10 +3145,11 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   // Hora elegida en la pantalla de la dosis: hoy y hasta 2 horas atrás. null = ahora
   function resHora(){
     var h = $('res-hora').value; if(!result || !result.tocoHora || h === nowStr()) return null;
-    var t = /^\d{2}:\d{2}$/.test(h) ? tsReg({fecha:todayKey(), hora:h}) : null;
+    var f = todayKey(), t = /^\d{2}:\d{2}$/.test(h) ? tsReg({fecha:f, hora:h}) : null;
+    if(t !== null && t > Date.now() && nowMin() < CORTE_DIA){ f = shiftDay(f, -1); t = tsReg({fecha:f, hora:h}); } // pasada la medianoche, "23:50" fue anoche
     if(t === null || t > Date.now()) return {err:'Esa hora todavía no llegó.'};
     if(Date.now() - t > GRASA_MS) return {err:'Si fue hace más de 2 horas, cargalo en REGISTRO → Cargar uno que faltó.'};
-    return {h:h, t:t};
+    return {h:h, t:t, f:f};
   }
   function pintarApl(){
     var r = result, d = MEALS[r.meal], hr = resHora();
@@ -3141,8 +3188,8 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     if(nphU + ahoraU === 0 && !MEALS[result.meal].ch && !gz){ hideOv($('ov-result')); swapView('view-home'); return; }
     btn.classList.add('go');
     btn.disabled = true;
-    ensureToday();
-    var horaReg = hr ? hr.h : nowStr();
+    abrirDia(result.meal);
+    var horaReg = hr ? hr.h : nowStr(), fechaReg = hr ? hr.f : todayKey();
     var rec;
     if(gz){
       // Primera parte (70 %): la corrección va primero y el resto es la RAPI por carbohidratos
@@ -3151,7 +3198,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
       var fin = base + GRASA_MS;
       log.items[result.meal] = {t:horaReg, nph:nphU, rapi:ahoraU, off:offHours};
       saveLog();
-      rec = newRec({tipo:'dosis', hora:horaReg, momento:MEALS[result.meal].name, meal:result.meal, glicemia:result.g, tendencia:result.tr, ch:result.ch,
+      rec = newRec({tipo:'dosis', fecha:fechaReg, hora:horaReg, momento:MEALS[result.meal].name, meal:result.meal, glicemia:result.g, tendencia:result.tr, ch:result.ch,
                     nph:nphU, bolo:ap.bolo, correccion:ap.corr, rapi:ahoraU, fueraHorario:offHours, comida:result.comida, foto:result.foto,
                     grasa:{fin:fin, u:gz.despues}, origenG:result.origenG,
                     detalle:'Alta en grasa: ' + gz.ahora + ' U ahora (70 % de ' + gz.total + ' U) y ' + gz.despues + ' U a las ' + hhmm(fin) + (textoTend(result.tend, result.tendSen) ? ' · ' + textoTend(result.tend, result.tendSen) : '') + (dApl ? ' · ' + dApl : '')});
@@ -3161,7 +3208,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
       log.items[result.meal] = {t:horaReg, nph:nphU, rapi:ahoraU, off:offHours};
       saveLog();
       var p1 = ahoraU === result.recR ? {bolo:result.bolo, corr:result.corr} : repartir(ahoraU, result.corr, !!MEALS[result.meal].soloCorr);
-      rec = addRecord(Object.assign({}, result, {nph:nphU, rapi:ahoraU, bolo:p1.bolo, corr:p1.corr, apl:dApl}), horaReg);
+      rec = addRecord(Object.assign({}, result, {nph:nphU, rapi:ahoraU, bolo:p1.bolo, corr:p1.corr, apl:dApl}), horaReg, fechaReg);
     }
     if(result.foto) guardarFoto(rec, result.foto);
     syncStatus(rec, $('done-sync'), true);
@@ -3259,7 +3306,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     alarmStop = setTimeout(function(){ stopAlarm(); }, 3 * 60 * 1000); // suena hasta 3 minutos si nadie la apaga
   }
   // En la app se calla solo la alarma de ese cartel: si justo suena otra (una baja, por ejemplo), sigue
-  var NAT_ALARMA = {'ov-eat':'comer', 'ov-galarm':'grasa', 'ov-halarm':'hipo15,famhipo', 'ov-glu':'baja,bajando,alta,subiendo,sinDatos'};
+  var NAT_ALARMA = {'ov-eat':'comer', 'ov-galarm':'grasa', 'ov-halarm':'hipo15,famhipo', 'ov-glu':'baja,bajando,alta,subiendo,sinDatos', 'ov-noche':'noche'};
   function stopAlarm(ovId){
     if(NAT && ovId){ $(ovId).dataset.sonando = '0'; NAT.callar(NAT_ALARMA[ovId]); return; }
     if(alarmInt){ clearInterval(alarmInt); alarmInt = null; }
@@ -3268,6 +3315,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     $('ov-halarm').dataset.sonando = '0';
     $('ov-galarm').dataset.sonando = '0';
     $('ov-glu').dataset.sonando = '0';
+    $('ov-noche').dataset.sonando = '0';
     try{ if(navigator.vibrate) navigator.vibrate(0); }catch(e){}
   }
 
@@ -3375,8 +3423,8 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     var r = null;
     if(t.rid) r = hist.filter(function(x){ return x.id === t.rid; })[0] || null;
     if(!r){ // cuentas de antes de la v18: el último registro de esa comida de hoy
-      var hoy = todayKey(), nom = MEALS[t.meal].name;
-      for(var i = hist.length - 1; i >= 0; i--){ var x = hist[i]; if(x.fecha === hoy && x.momento === nom && (x.tipo || 'dosis') === 'dosis'){ r = x; break; } }
+      var hoy = diaHoy(), nom = MEALS[t.meal].name;
+      for(var i = hist.length - 1; i >= 0; i--){ var x = hist[i]; if(diaDe(x) === hoy && x.momento === nom && (x.tipo || 'dosis') === 'dosis'){ r = x; break; } }
     }
     return r;
   }
@@ -5134,8 +5182,8 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     saveHist();
     return rec;
   }
-  function addRecord(res, hora){
-    return newRec({tipo:'dosis', hora:hora, momento:MEALS[res.meal].name, meal:res.meal, glicemia:res.g, tendencia:res.tr, ch:res.ch,
+  function addRecord(res, hora, fecha){
+    return newRec({tipo:'dosis', fecha:fecha, hora:hora, momento:MEALS[res.meal].name, meal:res.meal, glicemia:res.g, tendencia:res.tr, ch:res.ch,
                    nph:res.nph, bolo:res.bolo, correccion:res.corr, rapi:res.rapi, fueraHorario:offHours, origenG:res.origenG,
                    comida:res.comida, foto:res.foto, detalle:[textoTend(res.tend || 0, res.tendSen || 0), res.apl || ''].filter(Boolean).join(' · ')});
   }
@@ -5156,8 +5204,53 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     el.textContent = 'Guardando en la planilla…';
     return flush().then(function(){
       if(rec.sync === 'ok') put('ok', 'Guardado en la planilla y avisado a la familia ✓');
-      else if(rec.sync === 'pend') put(lastErr === 'clave' ? 'err' : 'pend', lastErr === 'clave' ? 'No se guardó en la planilla: la clave no es correcta.' : 'Sin conexión: se guarda en la planilla cuando haya internet.');
+      else if(rec.sync === 'pend') put(lastErr === 'clave' ? 'err' : 'pend', lastErr === 'clave' ? 'No se guardó en la planilla: la clave no es correcta.' : (MOTOR ? 'Sin conexión: sale solo cuando haya internet, aunque cierres MIDOSIS.' : 'Sin conexión: se guarda en la planilla cuando haya internet.'));
       else if(rec.sync === 'rech') put('err', 'La planilla rechazó el dato (' + rec.err + ').');
+    });
+  }
+  /* ---------- v27 · Un solo motor ----------
+     Adentro de la app, el que habla con la planilla es el guardián: MIDOSIS le pasa los registros y los pedidos, y toma de él la glucosa.
+     Así la lectura está al abrir y un registro sale aunque se cierre la app. En el navegador todo sigue como antes. */
+  var MOTOR = !!(NAT && NAT.encolar), redN = 0, redSes = Date.now().toString(36), redEsp = {}, colaEsp = null;
+  window.__midosisRed = function(n, txt){ var f = redEsp[n]; if(f){ delete redEsp[n]; f(txt); } };
+  function porApp(metodo, url, cuerpo, ms){
+    return withTimeout(new Promise(function(ok, ko){
+      var n = redSes + '-' + (++redN);
+      redEsp[n] = function(txt){ if(txt === null) return ko(new Error('red')); try{ ok(JSON.parse(txt)); }catch(e){ ko(e); } };
+      NAT.pedir(n, metodo, url, cuerpo, String(ms));
+    }), ms + 5000);
+  }
+  // Lo que el guardián ya mandó (quizás con MIDOSIS cerrada): se marca en el historial de este celular
+  function recogerEnvios(err){
+    if(!MOTOR) return;
+    var e = {}; try{ e = JSON.parse(NAT.enviados()) || {}; }catch(x){}
+    var ids = Object.keys(e);
+    if(ids.length){
+      ids.forEach(function(id){ var r = hist.filter(function(h){ return h.id === id; })[0]; if(r && r.sync === 'pend') marcarEnvio(r, e[id]); });
+      saveHist(); NAT.vistos(ids.join(','));
+    }
+    if(typeof err === 'string') lastErr = err;
+    if(colaEsp && (err || !hist.some(function(r){ return r.sync === 'pend' && !r.espera; }))){ var f = colaEsp; colaEsp = null; f(); }
+    if(ids.length || typeof err === 'string'){ renderSyncChip(); if(ids.length) renderHist(); }
+  }
+  // true = sigue con el próximo
+  function marcarEnvio(r, res){
+    delete r.espera;
+    if(res && res.ok){ r.sync = 'ok'; lastErr = ''; return true; }
+    lastErr = (res && res.error) || 'error';
+    // Scripts anteriores: estos esperan a que se actualice la planilla
+    if((lastErr === 'tipo' && (r.tipo === 'humor' || r.tipo === 'deporte')) || (lastErr === 'glicemia' && r.tarde && typeof r.glicemia !== 'number')){ lastErr = ''; r.espera = true; return true; }
+    if(lastErr !== 'clave' && lastErr !== 'error'){ r.sync = 'rech'; r.err = lastErr; return true; }
+    return false;
+  }
+  function mandarPorApp(pend){
+    natConectar(); recogerEnvios();
+    pend = pend.filter(function(r){ return r.sync === 'pend'; });
+    if(!pend.length) return Promise.resolve(true);
+    return new Promise(function(ok){
+      var t = setTimeout(function(){ if(colaEsp){ colaEsp = null; lastErr = lastErr || 'red'; ok(false); } }, 45000);
+      colaEsp = function(){ clearTimeout(t); ok(lastErr === ''); };
+      pend.forEach(function(r){ delete r.espera; NAT.encolar(r.id, JSON.stringify(payload(r))); });
     });
   }
   function withTimeout(p, ms){
@@ -5167,11 +5260,13 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     });
   }
   function apiPost(obj, ms){
+    if(MOTOR) return porApp('POST', sync.url, JSON.stringify(obj), ms || 25000);
     return withTimeout(fetch(sync.url, {method:'POST', redirect:'follow', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(obj)})
       .then(function(r){ return r.json(); }), ms || 25000);
   }
   function apiGet(params, ms){
     var q = Object.keys(params).map(function(k){ return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); }).join('&');
+    if(MOTOR) return porApp('GET', sync.url + (sync.url.indexOf('?') >= 0 ? '&' : '?') + q, '', ms || 25000);
     return withTimeout(fetch(sync.url + (sync.url.indexOf('?') >= 0 ? '&' : '?') + q, {redirect:'follow'})
       .then(function(r){ return r.json(); }), ms || 25000);
   }
@@ -5182,30 +5277,19 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   }
 
   // Envía los pendientes de a uno, en orden. Devuelve una promesa.
-  // Primero intenta subir la foto (si hay) para que vaya en el mail; si no sube, el registro sale igual y la foto después.
+  // v27: primero los registros (así el aviso sale enseguida) y después las fotos. En la app los manda el guardián.
   function flush(){
     if(syncing) return syncP.then(function(){ return flush(); }); // espera al envío en curso
     if(sync.rol === 'off' || !syncReady()){ renderSyncChip(); return Promise.resolve(); }
     var pend = hist.filter(function(r){ return r.sync === 'pend'; });
     if(!pend.length && !fotosPend().length){ renderSyncChip(); return Promise.resolve(); }
     syncing = true; renderSyncChip();
-    var chain = Promise.resolve(true), esperan = {};
-    var probadas = {};
-    pend.forEach(function(r){
+    var chain = MOTOR ? mandarPorApp(pend) : Promise.resolve(true);
+    if(!MOTOR) pend.forEach(function(r){
       chain = chain.then(function(seguir){
         if(!seguir) return false;
-        var antes = Promise.resolve();
-        if(r.foto === 'pend' && !r.fotoIntento){
-          probadas[r.id] = true;
-          antes = subirFoto(r, 40000).catch(function(){ r.fotoIntento = true; r.fotoN = (r.fotoN || 0) + 1; saveHist(); });
-        }
-        return antes.then(function(){ return apiPost({clave:sync.clave, registro:payload(r)}); }).then(function(res){
-          if(res && res.ok){ r.sync = 'ok'; saveHist(); lastErr = ''; return true; }
-          lastErr = (res && res.error) || 'error';
-          if(lastErr === 'tipo' && (r.tipo === 'humor' || r.tipo === 'deporte')){ lastErr = ''; esperan[r.id] = 1; return true; } // script anterior a la 24: espera a que se actualice
-          if(lastErr === 'glicemia' && r.tarde && typeof r.glicemia !== 'number'){ lastErr = ''; esperan[r.id] = 1; return true; } // sin glicemia: espera al script 26
-          if(lastErr !== 'clave' && lastErr !== 'error') { r.sync = 'rech'; r.err = lastErr; saveHist(); return true; }
-          return false;
+        return apiPost({clave:sync.clave, registro:payload(r)}).then(function(res){
+          var sigue = marcarEnvio(r, res); saveHist(); return sigue;
         }, function(){ lastErr = 'red'; return false; });
       });
     });
@@ -5214,7 +5298,6 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
       if(seguir === false) return;
       var c2 = Promise.resolve(true);
       fotosPend().forEach(function(r){
-        if(probadas[r.id]) return;
         c2 = c2.then(function(s){
           if(!s) return false;
           return subirFoto(r, 60000).then(function(){ return true; }, function(e){
@@ -5286,14 +5369,19 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   window.__midosisRows = allRows; // solo para pruebas
 
   /* ---------- REGISTRO: un día por pantalla (hoy al abrir), con días anteriores ---------- */
-  var regDay = todayKey();
+  var regDay = diaHoy();
+  function etqDia(f){ var h = diaHoy(); return f === h ? 'Hoy' : (f === shiftDay(h, -1) ? 'Ayer' : fmtFecha(f)); }
   function remoteCubre(f){ return !!(remote && remote.desde && f >= remote.desde); }
+  function diaTraido(f){ return (remoteCubre(f) || !!dayCache[f]) && (f >= diaHoy() || remoteCubre(shiftDay(f, 1)) || !!dayCache[shiftDay(f, 1)]); } // ese día y la madrugada que sigue
   function cargarDia(f){
     if(sync.rol === 'off' || !syncReady() || dayBusy[f]) return;
     dayBusy[f] = true;
     $('reg-msg').className = 'hint'; $('reg-msg').textContent = 'Buscando ese día en la planilla…';
-    apiGet({clave:sync.clave, fecha:f}).then(function(res){
-      if(res && res.ok && Array.isArray(res.registros)){ dayCache[f] = res.registros.filter(function(r){ return r.fecha === f; }); $('reg-msg').textContent = ''; }
+    Promise.all([f, shiftDay(f, 1)].filter(function(x){ return !remoteCubre(x) && !dayCache[x]; }).map(function(x){
+      return apiGet({clave:sync.clave, fecha:x}).then(function(res){ if(res && res.ok && Array.isArray(res.registros)) dayCache[x] = res.registros.filter(function(r){ return r.fecha === x; }); return res; });
+    })).then(function(rs){
+      var res = rs.filter(function(x){ return !(x && x.ok); })[0];
+      if(!res && rs.every(function(x){ return !!x; })) $('reg-msg').textContent = '';
       else { $('reg-msg').className = 'hint bad'; $('reg-msg').textContent = res && res.error === 'clave' ? 'La clave de la planilla no es correcta.' : 'No se pudo leer ese día de la planilla.'; }
     }, function(){ $('reg-msg').className = 'hint bad'; $('reg-msg').textContent = 'Sin conexión: se ven solo los registros guardados en este celular.'; })
     .then(function(){ delete dayBusy[f]; if(regDay === f) renderHist(); });
@@ -5321,6 +5409,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     else if(r.correcciones) tag('cor', 'corregido');
     if(r.sync === 'pend') tag('', 'pendiente');
     if(r.fueraHorario) tag('', 'fuera de horario');
+    if(diaDe(r) !== r.fecha) tag('mad', 'madrugada del ' + r.fecha.slice(8, 10) + '/' + r.fecha.slice(5, 7));
     // 2) glicemia
     if(hasG){
       var l2 = linea('l2');
@@ -5480,15 +5569,15 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   }
   function renderHist(){
     var box = $('hist-list'); if(!box) return;
-    var hoy = todayKey();
+    var hoy = diaHoy();
     if(regDay > hoy) regDay = hoy;
-    var p = regDay.split('-'), dl = dayLabel(regDay);
+    var p = regDay.split('-'), dl = etqDia(regDay);
     $('reg-day').textContent = (dl === 'Hoy' || dl === 'Ayer' ? dl + ' · ' : DIAS_SEM[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + ' ') + p[2] + '/' + p[1] + '/' + p[0];
     $('reg-date').value = regDay; $('reg-date').max = hoy;
     $('reg-next').disabled = regDay >= hoy;
     box.innerHTML = '';
-    var rows = allRows().filter(function(r){ return r.fecha === regDay && (r.tipo || 'dosis') !== 'ajuste'; })
-      .sort(function(a, b){ return String(b.hora).localeCompare(String(a.hora)) || String(b.id).localeCompare(String(a.id)); });
+    var rows = allRows().filter(function(r){ return diaDe(r) === regDay && (r.tipo || 'dosis') !== 'ajuste'; })
+      .sort(function(a, b){ return (String(b.fecha) + b.hora).localeCompare(String(a.fecha) + a.hora) || String(b.id).localeCompare(String(a.id)); });
     var vale = rows.filter(function(r){ return !r.anulado; });
     var dos = vale.filter(function(r){ return (r.tipo || 'dosis') === 'dosis'; });
     function cuenta(t, uno, mas){ var n = vale.filter(function(r){ return r.tipo === t; }).length; return n ? ' · ' + n + ' ' + (n === 1 ? uno : mas) : ''; }
@@ -5496,7 +5585,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     dos.forEach(function(r){ sN += r.nph || 0; sR += r.rapi || 0; });
     vale.forEach(function(r){ if(typeof r.ch === 'number' && isFinite(r.ch)) sC += r.ch; if(r.tipo === 'hipo' && /^(Primera ingesta|Cargado después)/.test(r.detalle)) nH++; });
     $('reg-sum').textContent = vale.length ? dos.length + (dos.length === 1 ? ' dosis' : ' dosis') + ' · NPH ' + sN + ' U · RAPI ' + sR + ' U' + (sC ? ' · ' + sC + ' g de CH' : '') + (nH ? ' · ' + nH + (nH === 1 ? ' hipoglicemia' : ' hipoglicemias') : '') + cuenta('lectura', 'capilar', 'capilares') + cuenta('deporte', 'deporte', 'deportes') : '';
-    var falta = sync.rol !== 'off' && syncReady() && !remoteCubre(regDay) && !dayCache[regDay];
+    var falta = sync.rol !== 'off' && syncReady() && !diaTraido(regDay);
     if(!rows.length){
       var pe = document.createElement('p'); pe.className = 'hist-empty';
       if(sync.rol === 'familia' && !syncReady()) pe.textContent = 'Configurá la dirección y la clave en SISTEMA → Registro familiar.';
@@ -5507,11 +5596,11 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     rows.forEach(function(r){ box.appendChild(histRow(r)); });
     $('hist-refresh').hidden = sync.rol === 'off';
     if(falta) cargarDia(regDay);
-    renderAj();
+    renderAj(); nocheDecir();
     if(viewNow === 'view-sensor' && glu) gluGrafico();
   }
   $('reg-prev').addEventListener('click', function(){ regDay = shiftDay(regDay, -1); $('reg-msg').textContent = ''; renderHist(); });
-  $('reg-next').addEventListener('click', function(){ if(regDay < todayKey()){ regDay = shiftDay(regDay, 1); $('reg-msg').textContent = ''; renderHist(); } });
+  $('reg-next').addEventListener('click', function(){ if(regDay < diaHoy()){ regDay = shiftDay(regDay, 1); $('reg-msg').textContent = ''; renderHist(); } });
   $('reg-date').addEventListener('change', function(){ if(/^\d{4}-\d{2}-\d{2}$/.test(this.value)){ regDay = this.value; $('reg-msg').textContent = ''; renderHist(); } });
 
   /* ---------- SISTEMA: historial de cambios (dosis fijas y alimentos) ---------- */
@@ -5597,6 +5686,11 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     var v = parseInt(edVal('rapi'), 10);
     $('ed-tot').textContent = isFinite(v) && v !== r.rapi ? 'RAPI: antes ' + r.rapi + ' U, ahora ' + v + ' U.' : '';
   }
+  function edDia(r, cambios){
+    if(!cambios.hora || cambios.fecha || edVal('fecha') === null) return;
+    var a = diaDe(r), b = diaDe({fecha:r.fecha, hora:cambios.hora, momento:r.momento});
+    if(b !== a) cambios.fecha = shiftDay(r.fecha, b < a ? 1 : -1);
+  }
   function edLeer(){
     var r = edR, cambios = {}, err = '';
     if(r.tipo === 'humor' || r.tipo === 'deporte'){
@@ -5606,7 +5700,8 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
       else det = textoDeporte(edVal('x1'), edVal('x2'), parseInt(edVal('x3'), 10) || 0);
       var fv = edVal('fecha'); if(fv && fv !== r.fecha) cambios.fecha = fv;
       if(hv !== r.hora) cambios.hora = hv;
-      if(tsReg({fecha:fv || r.fecha, hora:hv}) > Date.now()) return {cambios:{}, err:'Esa hora todavía no llegó.'};
+      edDia(r, cambios);
+      if(tsReg({fecha:cambios.fecha || r.fecha, hora:hv}) > Date.now()) return {cambios:{}, err:'Esa hora todavía no llegó.'};
       if(det !== r.detalle) cambios.detalle = det;
       return {cambios:cambios, err:''};
     }
@@ -5628,6 +5723,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
       var p = repartir(cambios.rapi, r.correccion || 0, r.momento === 'Corrección');
       if(p.bolo !== r.bolo) cambios.bolo = p.bolo; if(p.corr !== r.correccion) cambios.correccion = p.corr;
     }
+    if(!err) edDia(r, cambios);
     if(!err && (cambios.hora || cambios.fecha) && tsReg({fecha:cambios.fecha || r.fecha, hora:cambios.hora || r.hora}) > Date.now()) err = 'Esa hora todavía no llegó.';
     return {cambios:cambios, err:err};
   }
@@ -5659,13 +5755,16 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     var local = hist.filter(function(h){ return h.id === r.id; })[0];
     function listo(msg){
       hideOv($('ov-edit'));
-      if(anular === true && r.fecha === todayKey() && r.meal && log.items[r.meal] && log.items[r.meal].t === r.hora){ delete log.items[r.meal]; saveLog(); }
+      if(anular === true && diaDe(r) === diaHoy() && r.meal && log.items[r.meal] && log.items[r.meal].t === r.hora){ delete log.items[r.meal]; saveLog(); }
       var kd = ORDER.filter(function(k){ return MEALS[k].name === r.momento; })[0]; // DOSIS muestra lo corregido
-      if(anular !== true && kd && r.fecha === todayKey() && log.items[kd]){ if(cambios.fecha) delete log.items[kd]; else { if(cambios.hora) log.items[kd].t = cambios.hora; if('rapi' in cambios) log.items[kd].rapi = cambios.rapi; if('nph' in cambios) log.items[kd].nph = cambios.nph; } saveLog(); }
+      if(anular !== true && kd && diaDe(r) === diaHoy() && log.items[kd]){ if(diaDe(Object.assign({}, r, cambios)) !== diaHoy()) delete log.items[kd]; else { if(cambios.hora) log.items[kd].t = cambios.hora; if('rapi' in cambios) log.items[kd].rapi = cambios.rapi; if('nph' in cambios) log.items[kd].nph = cambios.nph; } saveLog(); }
       renderHist(); updateHome();
       $('reg-msg').className = 'hint good'; $('reg-msg').textContent = msg;
     }
     // Todavía no llegó a la planilla (o no hay planilla): se corrige en este celular
+    if(local && local.sync === 'pend' && MOTOR && !NAT.sacar(local.id)){ // justo se está mandando
+      $('ed-msg').className = 'hint bad'; $('ed-msg').textContent = 'Se está guardando en la planilla. Probá de nuevo en unos segundos.'; setTimeout(recogerEnvios, 1500); return;
+    }
     if(local && local.sync !== 'ok'){
       aplicarLocal(local, cambios, anular, nota);
       if(anular === true && local.sync === 'pend') local.sync = 'local'; // anulado antes de enviarlo: no se manda
@@ -5718,10 +5817,17 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     if(sync.rol === 'off' || !syncReady()){ renderSyncChip(); renderHist(); return Promise.resolve(); }
     if(pullP) return pullP;
     var fam = sync.rol === 'familia';
-    pullP = apiGet({clave:sync.clave, dias:String(REG_DIAS)}).then(function(res){
+    pullP = apiGet({clave:sync.clave, dias:String(REG_DIAS)}).then(function(res){ recibirRegistros(res, Date.now()); }, function(){ if(fam) lastErr = 'red'; }).then(function(){
+      pullP = null; pintarRegistros();
+    });
+    return pullP;
+  }
+  function pintarRegistros(){ renderSyncChip(); renderHist(); renderDoseTable(); renderCorrTable(); renderAlim(); famHipoCheck(); }
+  function recibirRegistros(res, t){
+      var fam = sync.rol === 'familia';
       if(res && res.ok && Array.isArray(res.registros)){
         if(fam) lastErr = '';
-        remote = {at:nowStr(), desde:shiftDay(todayKey(), -(REG_DIAS - 1)), v:res.version || 13, registros:res.registros,
+        remote = {at:hhmm(t), t:t, desde:shiftDay(todayKeyDe(t), -(REG_DIAS - 1)), v:res.version || 13, registros:res.registros,
                   config:(validCfg(res.config) ? res.config : (remote && remote.config) || null),
                   alimentos:(Array.isArray(res.alimentos) ? cleanList(res.alimentos) : (remote && remote.alimentos) || []),
                   alimInval:(Array.isArray(res.alimInvalidas) ? res.alimInvalidas.slice(0, 20) : [])};
@@ -5729,11 +5835,6 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
         if(remote.config) recibirConfig(remote.config);
         if(fam && !alim.items.length && !alim.pend.length && remote.alimentos.length){ alim.items = remote.alimentos.map(cleanItem); saveAlim(); }
       } else if(fam) lastErr = (res && res.error) || 'error';
-    }, function(){ if(fam) lastErr = 'red'; }).then(function(){
-      pullP = null;
-      renderSyncChip(); renderHist(); renderDoseTable(); renderCorrTable(); renderAlim(); famHipoCheck();
-    });
-    return pullP;
   }
   var loadRemote = pull;
   window.__midosisPull = function(){ return pull(); }; // solo para pruebas
@@ -5761,7 +5862,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   function tomarHoy(){
     ensureToday();
     allRows().forEach(function(r){
-      if(r.anulado || r.parte2 || r.fecha !== todayKey() || (r.tipo || 'dosis') !== 'dosis') return;
+      if(r.anulado || r.parte2 || diaDe(r) !== diaHoy() || (r.tipo || 'dosis') !== 'dosis') return;
       ORDER.forEach(function(k){ if(MEALS[k].name === r.momento && !log.items[k]) log.items[k] = {t:r.hora, nph:r.nph || 0, rapi:r.rapi || 0, off:false}; });
     });
     saveLog(); updateHome();
@@ -6049,8 +6150,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     if(sync.rol === 'off' || !syncReady()) return Promise.resolve({ok:false, error:'sin-planilla'});
     if(sensorCache && !forzar) return Promise.resolve(sensorCache);
     if(sensorP) return sensorP;
-    sensorP = withTimeout(fetch(sync.url + (sync.url.indexOf('?') >= 0 ? '&' : '?') + 'clave=' + encodeURIComponent(sync.clave) + '&accion=sensor', {redirect:'follow'})
-      .then(function(r){ return r.json(); }), 90000).then(function(res){
+    sensorP = apiGet({clave:sync.clave, accion:'sensor'}, 90000).then(function(res){
         if(res && res.ok && !res.vacia && !res.sensor && !res.diario) res = {ok:false, error:'viejo'}; // script anterior a la versión 15
         if(res && res.ok) sensorCache = res;
         return res;
@@ -6631,8 +6731,27 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     try{ localStorage.setItem(GLUKEY, JSON.stringify(glu)); }catch(e){}
     natGlu(res);
   }
+  /* v27 · En la app, la glucosa la trae el guardián: acá se toma la que ya tiene (la misma del widget) y, si hace falta, se le pide otra */
+  var gluFin = null;
+  function gluTomar(){
+    var r = natJson('glucosa', null); if(!r || !r.glu) return false;
+    gluErr = r.err || ''; if(r.ultima || r.falta || !r.err) gluRecibir(r);
+    return true;
+  }
+  function gluMostrar(){ gluTomar(); gluPintar(); gluRefrescarCampo(); gluRevisar(); setTimeout(ghVivo, 0); }
+  function gluLlego(){ if(sync.rol !== 'off') gluMostrar(); if(gluFin){ var f = gluFin; gluFin = null; f(); } }
+  function gluDeApp(fresco){
+    gluMostrar();
+    if(fresco === false) return Promise.resolve();
+    if(!gluP){
+      gluP = new Promise(function(ok){ gluFin = ok; setTimeout(ok, 40000); }).then(function(){ gluP = null; gluFin = null; });
+      NAT.refrescar();
+    }
+    return gluP;
+  }
   function gluPedir(fresco){
     if(sync.rol === 'off' || !syncReady()){ gluPintar(); return Promise.resolve(); }
+    if(MOTOR) return gluDeApp(fresco);
     if(gluP) return gluP;
     var q = {clave:sync.clave, accion:'glucosa', horas:'24'}; if(fresco !== false) q.fresco = '1';
     gluP = apiGet(q).then(function(res){
@@ -6714,7 +6833,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     var l = gluUlt(), off = sync.rol === 'off' || !syncReady(), low = viewCfg().low;
     var e = 'nada', st = 'Sin datos', sub = '', sub2 = '';
     if(off){ st = 'Sin conectar'; sub = 'Falta conectar este celular con la planilla.'; sub2 = 'SISTEMA → Registro familiar.'; }
-    else if(gluErr === 'viejo' || (glu && glu.falta)){ st = 'Falta instalar'; sub = 'La planilla tiene el script de antes.'; sub2 = 'Hay que instalar Codigo.gs y Sensor.gs de la versión 26.'; }
+    else if(gluErr === 'viejo' || (glu && glu.falta)){ st = 'Falta instalar'; sub = 'La planilla tiene el script de antes.'; sub2 = 'Hay que instalar Codigo.gs y Sensor.gs de la versión 27.'; }
     else if(!glu){ st = gluErr ? 'Sin conexión' : 'Cargando'; sub = gluErr ? errText(gluErr) : 'Buscando la lectura…'; }
     else if(!l){ sub = glu.activo ? 'Todavía no llegó ninguna lectura.' : 'La recepción está apagada.'; sub2 = glu.activo ? '' : 'Se enciende en SENSOR, abajo de todo.'; }
     else {
@@ -6974,12 +7093,20 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     if(m && !taGmano && taTipo.get() !== 'Capilar') taSen = m;
     s.textContent = m ? (taSen ? 'Del sensor, a las ' + hhmm(m.t) + '. Si te mediste con el dedo, cambiala.' : 'El sensor marcaba ' + m.v + ' a las ' + hhmm(m.t) + '.') : (taTipo.get() === 'Capilar' ? '' : 'No hay lectura del sensor a esa hora. Si no la sabés, dejala vacía.');
   }
+  // v27: pasada la medianoche. "00:30" cargado desde el día 17 es la madrugada del 18: queda en el 17
+  var taBase = '', taFmano = false;
+  function taDia(){
+    var m = minDeHora($('ta-hora').value), e = $('ta-dia'), h = $('ta-hora').value, des = taTipo.get() === 'Comida' && taCom.get() === 'Desayuno', mad = m !== null && m < CORTE_DIA && !des;
+    if(!taFmano && taBase) $('ta-fecha').value = mad && tsReg({fecha:shiftDay(taBase, 1), hora:h}) <= Date.now() ? shiftDay(taBase, 1) : taBase;
+    var f = $('ta-fecha').value; e.hidden = !(mad && f); if(e.hidden) return;
+    e.textContent = 'Madrugada del ' + fmtFecha(f) + ': queda en el registro del ' + fmtFecha(shiftDay(f, -1)) + '.';
+  }
   function abrirTarde(dia){
     if(sync.rol === 'familia') return;
     [taTipo, taCom, taDepT, taDepE, taHum].forEach(function(x){ x.set(''); });
-    var hoy = todayKey(); $('ta-fecha').max = hoy; $('ta-fecha').min = shiftDay(hoy, -TA_DIAS); $('ta-fecha').value = dia && dia <= hoy && dia >= shiftDay(hoy, -TA_DIAS) ? dia : hoy;
+    var hoy = todayKey(); $('ta-fecha').max = hoy; $('ta-fecha').min = shiftDay(hoy, -TA_DIAS); $('ta-fecha').value = dia && dia <= hoy && dia >= shiftDay(hoy, -TA_DIAS) ? dia : hoy; taBase = $('ta-fecha').value; taFmano = false;
     $('ta-hora').value = ''; $('ta-gl').value = ''; $('ta-desc').value = ''; $('ta-ch').value = ''; $('ta-dep-m').value = ''; taTr.set(''); taPlate.reset(); taGmano = false; taR.lastChild.poner(0); taN.lastChild.poner(0);
-    taPintar(); swapView('view-tarde'); ghPedir(false).then(function(){ if(viewNow === 'view-tarde') taSensor(); }, function(){});
+    taPintar(); taDia(); swapView('view-tarde'); ghPedir(false).then(function(){ if(viewNow === 'view-tarde') taSensor(); }, function(){});
   }
   function taVolver(){ swapView(taDesde); }
   var taDesde = 'view-home';
@@ -6990,14 +7117,15 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     taTr = makeTrend('ta-trend'); taPlate = makePlate('ta-plate', $('ta-ch'), function(){ taMsg(''); }, '¿Qué comiste?');
     taR = filaApl($('ta-dosis'), 'RAPI que te pusiste', '', paso(0, function(){ taMsg(''); }, 'RAPI')); taN = filaApl($('ta-dosis'), 'NPH que te pusiste', '', paso(0, function(){ taMsg(''); }, 'NPH'));
     bindGly($('ta-gl'), function(){ taGmano = true; taSen = null; $('ta-sens').textContent = ''; taMsg(''); }); bindGly($('ta-ch'), function(){ taMsg(''); }); bindGly($('ta-dep-m'), function(){});
-    ['ta-fecha', 'ta-hora'].forEach(function(id){ $(id).addEventListener('input', function(){ taSensor(); taMsg(''); }); });
+    ['ta-fecha', 'ta-hora'].forEach(function(id){ $(id).addEventListener('input', function(){ if(id === 'ta-fecha') taFmano = true; taDia(); taSensor(); taMsg(''); }); });
     $('ta-desc').addEventListener('input', function(){ taMsg(''); });
     $('ta-back').addEventListener('click', taVolver);
     $('reg-falto').addEventListener('click', function(){ taDesde = 'view-registro'; abrirTarde(regDay); });
-    $('row-tarde').addEventListener('click', function(){ taDesde = 'view-home'; abrirTarde(todayKey()); });
+    $('row-tarde').addEventListener('click', function(){ taDesde = 'view-home'; abrirTarde(diaHoy()); });
     $('ta-ok').addEventListener('click', taGuardar);
   }
   function taGuardar(){
+    taDia();
     var t = taTipo.get(), ms = taT(), f = $('ta-fecha').value, h = $('ta-hora').value, hoy = todayKey();
     if(ms === null) return taMsg('Poné el día y la hora.');
     if(ms > Date.now()) return taMsg('Esa hora todavía no llegó.');
@@ -7015,7 +7143,8 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     if(t === 'HIPO' && (hipo || Date.now() - ms < HIPO_MS)) return taMsg(hipo ? 'Hay una HIPO en curso: terminala primero.' : 'Fue recién: usá HIPO, así arranca la cuenta de 15 minutos.');
     var mom = {'Corrección':'Corrección', 'NPH noche':'Pre dormir', 'Colación':'Colación', Capilar:'Lectura capilar', HIPO:'Hipoglicemia', Deporte:'Deporte', Humor:'Humor'}[t] || com;
     // Que no se cargue dos veces lo mismo, ni insulina de más por un toque
-    var dudas = [], cerca = allRows().filter(function(x){ return !x.anulado && x.fecha === f && x.momento === mom; })
+    var diaR = diaDe({fecha:f, hora:h, momento:mom});
+    var dudas = [], cerca = allRows().filter(function(x){ return !x.anulado && diaDe(x) === diaR && x.momento === mom; })
       .filter(function(x){ return t === 'Comida' || t === 'NPH noche' || Math.abs(tsReg(x) - ms) < 30 * 60000; })[0];
     if(cerca && t !== 'Humor') dudas.push('Ya hay ' + mom + ' ese día a las ' + cerca.hora + (cerca.rapi || cerca.nph ? ' (' + [cerca.rapi ? 'RAPI ' + cerca.rapi + ' U' : '', cerca.nph ? 'NPH ' + cerca.nph + ' U' : ''].filter(Boolean).join(', ') + ')' : '') + '. Si es el mismo, corregí ese.');
     if(r > 15 || n > 25) dudas.push('Son muchas unidades: ' + (r > 15 ? 'RAPI ' + r : 'NPH ' + n) + ' U. ¿Está bien?');
@@ -7034,11 +7163,12 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     else { o.tipo = 'humor'; o.detalle = taHum.get() + (desc ? ' · ' + desc.slice(0, 120) : ''); }
     if(foto) o.foto = foto;
     var rec = newRec(o); if(foto) guardarFoto(rec, foto);
-    if(f === hoy && o.tipo === 'dosis' && ORDER.indexOf(key) >= 0){ ensureToday(); if(!log.items[key]){ log.items[key] = {t:h, nph:n, rapi:r, off:!!o.fueraHorario}; saveLog(); } }
+    if(o.tipo === 'dosis' && ORDER.indexOf(key) >= 0) abrirDia(diaR === todayKey() ? key : '');
+    if(o.tipo === 'dosis' && ORDER.indexOf(key) >= 0 && diaR === log.day){ if(!log.items[key]){ log.items[key] = {t:h, nph:n, rapi:r, off:!!o.fueraHorario}; saveLog(); } }
     // Si fue hace menos de 15 minutos, la espera para comer sigue desde la hora de la inyección
     var queda = ms + TIMER_MS - Date.now(), cuenta = t === 'Comida' && r > 0 && queda > 30000 && !timer;
     if(cuenta) startTimer(key, rec.id, ms);
-    regDay = f; renderHist(); updateHome();
+    regDay = diaR; renderHist(); updateHome();
     $('colok-title').textContent = 'Registro cargado'; $('colok-sum').textContent = mom + ' · ' + (f === hoy ? 'hoy' : fmtFecha(f)) + ' a las ' + h + (o.tipo === 'dosis' ? ' · ' + [r ? 'RAPI ' + r + ' U' : '', n ? 'NPH ' + n + ' U' : ''].filter(Boolean).join(' · ') : '') + (cuenta ? ' · A comer a las ' + hhmm(timer.end) : '');
     swapView('view-registro'); showOv($('ov-colok'), $('colok-home')); syncStatus(rec, $('colok-sync'), true);
   }
@@ -7171,7 +7301,64 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   }
   function gluParaBot(){ var l = gluFresca(); return l ? l.v + ' mg/dL' + (TR[l.tr] ? ', ' + trendTxt(l.tr).toLowerCase() : '') + ', ' + gluMin(l) : ''; }
 
-  setInterval(function(){ if(sync.rol !== 'off' && !document.hidden) gluPedir(); }, 60000);
+  /* ---------- v27 · A las 23:45, si falta la NPH de la noche o la colación nocturna, salta un aviso ----------
+     Colación nocturna: cualquier colación desde las 21:00. En la app el aviso lo da el guardián (también con MIDOSIS cerrada);
+     en el navegador, solo con MIDOSIS a la vista. */
+  var NOCHEKEY = 'midosis-noche-v1', COL_NOCHE = 21 * 60;
+  var noche = (function(){ try{ var p = JSON.parse(localStorage.getItem(NOCHEKEY) || 'null'); if(p && typeof p === 'object') return {on:p.on !== false, dia:String(p.dia || ''), t:+p.t || 0}; }catch(e){} return {on:true, dia:'', t:0}; })();
+  function nocheGuardar(){ try{ localStorage.setItem(NOCHEKEY, JSON.stringify(noche)); }catch(e){} }
+  function nocheFalta(){ // {nph, col}: lo que falta del día que está terminando
+    var dia = diaHoy(), o = {nph:state.doses.dormir.nph > 0, col:true};
+    allRows().forEach(function(r){
+      if(r.anulado || diaDe(r) !== dia) return;
+      var t = r.tipo || 'dosis', m = minDeHora(r.hora);
+      if(t === 'dosis' && r.momento === 'Pre dormir') o.nph = false;
+      if(t === 'colacion' && m !== null && (r.fecha > dia || m >= COL_NOCHE)) o.col = false;
+    });
+    return o;
+  }
+  function nocheEsHora(){ var m = nowMin(); return m >= NOCHE_MIN || (m < CORTE_DIA && diaHoy() !== todayKey()); }
+  function nocheTexto(f){ return f.nph && f.col ? 'la NPH y la colación' : (f.nph ? 'la NPH' : 'la colación'); }
+  function nocheAbrir(){
+    var f = nocheFalta(), fam = sync.rol === 'familia'; if(!f.nph && !f.col) return false;
+    $('no-title').textContent = 'Falta registrar ' + nocheTexto(f);
+    $('no-sub').textContent = 'Son las ' + nowStr() + ' y todavía no ' + (f.nph && f.col ? 'están anotadas' : 'está anotada') + (fam ? ' en el registro de Juane.' : '. Si ya lo hiciste, cargalo con la hora de verdad.');
+    $('no-nph').hidden = fam || !f.nph; $('no-col').hidden = fam || !f.col; $('no-tarde').hidden = fam;
+    showOv($('ov-noche'), null); return true;
+  }
+  function nocheRevisar(){
+    nocheDecir();
+    if(!$('ov-noche').hidden){ var f = nocheFalta(); if(!f.nph && !f.col) nocheCerrar(); return; } // lo registraron desde otro lado
+    if((NAT && MOTOR) || !noche.on || document.hidden || !nocheEsHora()) return;
+    if(sync.rol === 'familia' && (!remote || lastErr)) return; // sin la planilla no se sabe
+    if(document.querySelector('.overlay:not([hidden]), .eat-ov:not([hidden]), .timer-ov:not([hidden])') || MENU.indexOf(viewNow) < 0) return;
+    if(noche.dia === diaHoy() && Date.now() < noche.t) return;
+    noche.dia = diaHoy(); noche.t = Date.now() + 12 * 3600000; nocheGuardar();
+    if(nocheAbrir()) startAlarm('ov-noche');
+  }
+  // La app necesita saberlo por si a las 23:45 no hay internet
+  var nocheDicho = '';
+  function nocheDecir(){
+    if(!MOTOR || sync.rol === 'off') return;
+    var f = nocheFalta(), t = JSON.stringify({dia:diaHoy(), nph:f.nph, col:f.col, usaNph:state.doses.dormir.nph > 0});
+    if(t !== nocheDicho){ nocheDicho = t; NAT.noche(t); }
+  }
+  function nocheCerrar(){ stopAlarm('ov-noche'); hideOv($('ov-noche')); }
+  $('no-cerrar').addEventListener('click', nocheCerrar);
+  $('no-luego').addEventListener('click', function(){
+    nocheCerrar(); noche.dia = diaHoy(); noche.t = Date.now() + 15 * 60000; nocheGuardar();
+    if(MOTOR) NAT.programar('noche', String(noche.t), 'FALTA REGISTRAR', 'Todavía falta anotar ' + nocheTexto(nocheFalta()) + '.');
+  });
+  $('no-nph').addEventListener('click', function(){ nocheCerrar(); botCtx = null; botPend = null; swapView('view-home'); startMeal('dormir'); });
+  $('no-col').addEventListener('click', function(){ nocheCerrar(); swapView('view-home'); openCol(); });
+  $('no-tarde').addEventListener('click', function(){ nocheCerrar(); taDesde = 'view-home'; abrirTarde(diaHoy()); });
+  function nochePintar(){ $('gs-noche').setAttribute('aria-checked', noche.on ? 'true' : 'false'); }
+  $('gs-noche').addEventListener('click', function(){ noche.on = !noche.on; nocheGuardar(); nochePintar(); if(MOTOR) NAT.avisoNoche(noche.on); $('ga-msg').className = 'hint good'; $('ga-msg').textContent = 'Guardado en este celular ✓'; });
+  nochePintar();
+  setInterval(nocheRevisar, 20000);
+  window.__midosisNoche = {falta:nocheFalta, abrir:nocheAbrir, revisar:nocheRevisar, dia:diaHoy, diaDe:diaDe}; // solo para pruebas
+
+  setInterval(function(){ if(sync.rol !== 'off' && !document.hidden) gluPedir(MOTOR ? false : undefined); }, 60000);
   setInterval(function(){ if(sync.rol === 'off' || document.hidden) return; gluPintar(); gluRefrescarCampo(); gluRevisar(); }, 15000);
   document.addEventListener('visibilitychange', function(){ if(!document.hidden && sync.rol !== 'off'){ gluPintar(); gluRefrescarCampo(); gluPedir(); } });
   window.addEventListener('resize', function(){ if(viewNow === 'view-sensor') gluGrafico(); });
@@ -7188,6 +7375,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
   setInterval(updateHome, 20000);
   applyRole();
   if(sync.rol !== 'off') swapView('view-sensor'); // v23: pestaña principal
+  if(sync.rol !== 'off') tomarHoy(); // v27: lo que ya está registrado del día, desde cualquier celular
   alDia();
   setTimeout(refrescarAvisos, 3000);
   setTimeout(limpiarFotos, 8000);
@@ -7226,7 +7414,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     leerAl();
 
     /* Cuentas regresivas: se programan en el teléfono y suenan aunque MIDOSIS esté cerrada */
-    var prog = natJson('cronos', {}); delete prog.famhipo;
+    var prog = natJson('cronos', {}); delete prog.famhipo; delete prog.noche;
     function quiere(){
       var q = {};
       if(sync.rol === 'principal' || sync.rol === 'off'){
@@ -7257,10 +7445,17 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
       web:+APP_VERSION, // la app usa su copia si la publicada es más vieja
       evento:function(k){ // abrieron MIDOSIS desde una alarma, o suena con MIDOSIS a la vista
         suena = k;
+        if(k === 'noche'){ // falta la NPH o la colación de la noche
+          if(!nocheAbrir()) NAT.cancelar('noche');
+          if(sync.rol === 'familia') pull().then(nocheRevisar);
+          return;
+        }
         if(MENU.indexOf(viewNow) >= 0 && k !== 'comer' && k !== 'grasa' && sync.rol !== 'off') swapView('view-sensor');
         gluPedir(false).then(function(){ cartel(k); });
       },
-      volvio:function(){ leerAl(); permisos(); cronos(); },
+      volvio:function(){ leerAl(); permisos(); cronos(); if(sync.rol === 'off') return; recogerEnvios(); registrosDeApp(); gluPedir(); },
+      glucosa:function(){ gluLlego(); }, // el guardián terminó una consulta
+      enviado:function(err){ recogerEnvios(err); }, // mandó (o no pudo mandar) registros
       aviso:function(){ if(sync.rol !== 'off') pull(); }, // llegó un registro nuevo (celulares de la familia)
       callada:function(){ suena = null; if(gluSonando && !gluSonando.prueba){ gluSonando = null; $('ov-glu').dataset.sonando = '0'; $('ov-glu').hidden = true; syncModal(); } }
     };
@@ -7269,7 +7464,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
     permisos();
 
     /* Botón Atrás del teléfono: cierra lo de arriba o vuelve al inicio. false = la app pasa a segundo plano */
-    var CIERRA = {'ov-warn':'warn-cancel', 'ov-timer':'t-min', 'ov-htimer':'ht-min', 'ov-gtimer':'gt-min', 'ov-bot':'bot-cancel', 'ov-menu':'mn-cancel', 'ov-alim':'al-close', 'ov-foto':'foto-close', 'ov-edit':'ed-cancel', 'ov-af':'af-cancel', 'ov-pw':'pw-cancel', 'ov-chg':'chg-cancel', 'ov-mudar':'mu-luego', 'ov-colok':'colok-home'};
+    var CIERRA = {'ov-warn':'warn-cancel', 'ov-timer':'t-min', 'ov-htimer':'ht-min', 'ov-gtimer':'gt-min', 'ov-bot':'bot-cancel', 'ov-menu':'mn-cancel', 'ov-alim':'al-close', 'ov-foto':'foto-close', 'ov-edit':'ed-cancel', 'ov-af':'af-cancel', 'ov-pw':'pw-cancel', 'ov-chg':'chg-cancel', 'ov-mudar':'mu-luego', 'ov-colok':'colok-home', 'ov-noche':'no-cerrar'};
     window.__midosisAtras = function(){
       var ab = [].slice.call(document.querySelectorAll('.overlay:not([hidden])'));
       if(ab.length){ // los carteles de alarma y de dosis no se cierran con Atrás: hay que elegir
@@ -7331,7 +7526,12 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
       var c = JSON.stringify([sync.url, sync.clave, sync.rol]); if(c === ultCon) return; ultCon = c;
       NAT.conectar(sync.url, sync.clave, sync.rol);
     };
-    if(glu) natConectar();
+    function registrosDeApp(){ // los que trajo el guardián con MIDOSIS cerrada: se ven al instante, y por detrás se piden los de ahora
+      if(!MOTOR || sync.rol === 'off') return;
+      try{ var x = JSON.parse(NAT.registros(String((remote && remote.t) || 0)) || 'null'); if(x && x.t && x.r){ recibirRegistros(x.r, x.t); pintarRegistros(); } }catch(e){}
+    }
+    if(glu || (MOTOR && sync.rol !== 'off')) natConectar();
+    if(MOTOR){ NAT.avisoNoche(noche.on); recogerEnvios(); registrosDeApp(); nocheDecir(); if(sync.rol !== 'off') gluPedir(); }
     if(sync.rol === 'off') setTimeout(mudar, 400);
   })();
 })();
