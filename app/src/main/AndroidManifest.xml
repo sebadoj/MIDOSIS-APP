@@ -38,6 +38,7 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".SonidosActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" android:label="Sonido de la alarma" android:parentActivityName=".AjustesActivity" />
         <activity android:name=".AjustesActivity" android:exported="false" android:label="Ajustes de MIDOSIS" android:parentActivityName=".MainActivity" />
 
         <activity

@@ -45,6 +45,8 @@ class Datos private constructor(c: Context) {
     var volumenDia: Int get() = s.getInt("volumenDia", 50).coerceIn(DIA_MIN, 100); set(v) { s.edit().putInt("volumenDia", v).apply() }
     var tonoNoche: String get() = s.getString("tonoNoche", "")!!; set(v) = put("tonoNoche", v)
     var tonoDia: String get() = s.getString("tonoDia", "")!!; set(v) = put("tonoDia", v)
+    var tonoNocheNom: String get() = s.getString("tonoNocheNom", "")!!; set(v) = put("tonoNocheNom", v)
+    var tonoDiaNom: String get() = s.getString("tonoDiaNom", "")!!; set(v) = put("tonoDiaNom", v)
     var nocheDesde: Int get() = s.getInt("nocheDesde", 22 * 60); set(v) { s.edit().putInt("nocheDesde", v).apply() }
     var nocheHasta: Int get() = s.getInt("nocheHasta", 8 * 60); set(v) { s.edit().putInt("nocheHasta", v).apply() }
     fun esNoche(): Boolean { val c = java.util.Calendar.getInstance(); return Evaluador.esNoche(c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE), nocheDesde, nocheHasta) }

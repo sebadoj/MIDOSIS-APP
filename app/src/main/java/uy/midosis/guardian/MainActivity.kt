@@ -66,6 +66,7 @@ class MainActivity : Activity() {
         esperar(); llegar(intent)
         usarCopia = BuildConfig.DEBUG && d.soloCopia
         web.loadUrl(DIRECCION)
+        kotlin.concurrent.thread { Tonos.asegurar(applicationContext) }
     }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); llegar(i) }
     private fun llegar(i: Intent?) { val k = i?.getStringExtra("evento") ?: return; i.removeExtra("evento"); evento = k; soltarEvento() }
@@ -210,6 +211,7 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface fun probar() { GuardianService.arrancar(applicationContext, GuardianService.PRUEBA) }
         @JavascriptInterface fun ajustes() { mano.post { startActivity(Intent(this@MainActivity, AjustesActivity::class.java)) } }
+        @JavascriptInterface fun sonidos() { mano.post { startActivity(Intent(this@MainActivity, AjustesActivity::class.java).putExtra("sonidos", true)) } }
         @JavascriptInterface fun faltaPermiso() = d.conectado && Permisos.falta(this@MainActivity)
         @JavascriptInterface fun hayVoz() = android.speech.SpeechRecognizer.isRecognitionAvailable(this@MainActivity)
         @JavascriptInterface fun escuchar() { mano.post { this@MainActivity.escuchar() } }

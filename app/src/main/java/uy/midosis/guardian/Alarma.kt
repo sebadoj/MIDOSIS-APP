@@ -93,16 +93,14 @@ object Alarma {
             volumenAntes = am.getStreamVolume(AudioManager.STREAM_ALARM)
             am.setStreamVolume(AudioManager.STREAM_ALARM, quiero, 0)
         } catch (e: Exception) { volumenAntes = -1; Datos.de(c).anotar("No se pudo subir el volumen de alarma") }
-        // El tono elegido; si no se puede abrir (lo borraron, o el teléfono recién prendió y sigue bloqueado), los del sistema
-        val elegido = (if (noche) d.tonoNoche else d.tonoDia).let { if (it.isEmpty()) null else android.net.Uri.parse(it) }
-        for (u in listOf(elegido, Settings.System.DEFAULT_ALARM_ALERT_URI, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))) {
-            if (u == null) continue
+        fun probar(f: (MediaPlayer) -> Unit): Boolean {
             val m = MediaPlayer()
-            try {
-                m.setAudioAttributes(ATRIB); m.setDataSource(c, u); m.isLooping = true; m.setWakeMode(c, PowerManager.PARTIAL_WAKE_LOCK); m.prepare(); m.start()
-                musica = m; return
-            } catch (e: Exception) { m.release(); if (u == elegido) d.anotar("No se pudo abrir el tono elegido: suena el del teléfono") }
+            return try { m.setAudioAttributes(ATRIB); f(m); m.isLooping = true; m.setWakeMode(c, PowerManager.PARTIAL_WAKE_LOCK); m.prepare(); m.start(); musica = m; true } catch (e: Exception) { m.release(); false }
         }
+        // El elegido; si no se puede abrir (lo borraron), los del sistema; y si el teléfono no da ninguno, uno de los propios
+        if (Tonos.uri(c, noche).isNotEmpty()) { if (probar { Tonos.ponerElegido(c, it, noche) }) return; d.anotar("No se pudo abrir el tono elegido: suena el del teléfono") }
+        for (u in listOf(Settings.System.DEFAULT_ALARM_ALERT_URI, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))) if (u != null && probar { it.setDataSource(c, u) }) return
+        if (probar { Tonos.poner(c, it, Tonos.RESPALDO) }) return
         // Sin ningún tono en el teléfono: un pitido propio
         try {
             val f = java.io.File(c.createDeviceProtectedStorageContext().cacheDir, "pitido.wav"); if (!f.exists()) f.writeBytes(Pitido.wav())
