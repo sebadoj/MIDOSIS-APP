@@ -158,7 +158,7 @@ class AjustesActivity : Activity() {
         val p = tarjeta(); titulo(p, "Un sonido propio para cada cosa")
         texto(p, "Opcional. Si no elegís, usa el de su grupo. El volumen es siempre el del grupo.", 14f, false, R.color.suave)
         for (k in Tonos.COSAS.keys) nomTono["x-$k"] = boton(p, nombreTono("x-$k"), false) { elegir("x-$k") }.apply { textSize = 16f; layoutParams = LinearLayout.LayoutParams(-1, dp(72)).apply { topMargin = dp(10) } }
-        boton(p, "Avisos de cada registro (se elige en Android)", false) { ir(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName).putExtra(Settings.EXTRA_CHANNEL_ID, Avisos.CANALES_REGISTROS[0])) }
+        if (d.rol == "familia") boton(p, "Sonido de cada registro nuevo", false) { ir(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName).putExtra(Settings.EXTRA_CHANNEL_ID, Avisos.CANALES_REGISTROS[0])) }
     }
     private fun alarmas() {
         val t = tarjeta(); titulo(t, "Alarmas de este celular")
