@@ -34,7 +34,7 @@ import java.io.File
 
 /**
  * MIDOSIS completa. Es la misma web de siempre (se actualiza sola), más un puente con el teléfono: alarmas, cuentas regresivas, micrófono y fotos.
- * Si no hay internet la primera vez, o la publicada es anterior a la 25, usa la copia que viene adentro de la app, con la misma dirección y los mismos datos guardados.
+ * Si no hay internet la primera vez, o la publicada es más vieja que la que trae adentro, usa la copia que viene adentro de la app, con la misma dirección y los mismos datos guardados.
  */
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -116,8 +116,8 @@ class MainActivity : Activity() {
         override fun onPageStarted(w: WebView, u: String, f: android.graphics.Bitmap?) { if (pedida) { pedida = false; cambiando = false } }
         override fun onPageFinished(w: WebView, u: String) {
             if (!u.startsWith(DIRECCION)) return
-            w.evaluateJavascript("!!window.__midosisNativo") {
-                if (it == "true") { if (!lista) { lista = true; tapa.visibility = View.GONE; d.anotar("MIDOSIS abierta" + if (usarCopia) " (copia de la app)" else ""); soltarEvento(); alarma() } }
+            w.evaluateJavascript("window.__midosisNativo?(__midosisNativo.web||25):0") {
+                if ((it.toIntOrNull() ?: 0) >= WEB) { if (!lista) { lista = true; tapa.visibility = View.GONE; d.anotar("MIDOSIS abierta" + if (usarCopia) " (copia de la app)" else ""); soltarEvento(); alarma() } }
                 else fallo("versión anterior")
             }
         }
@@ -226,6 +226,8 @@ class MainActivity : Activity() {
 
     companion object {
         const val DIRECCION = "https://sebadoj.github.io/DOSIS/"
+        /** Versión de la web que viene adentro (assets/web). Cambiarla junto con la copia. */
+        private const val WEB = 26
         private const val CAMARA = 21; private const val ARCHIVO = 22
         @Volatile private var usarCopia = false
         /** MIDOSIS a la vista, si lo está. */

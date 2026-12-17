@@ -7254,6 +7254,7 @@ header .sync-chip{margin-left:auto;font-size:11.5px;padding:5px 10px;max-width:4
       gluAlarma(k, l, false);
     }
     window.__midosisNativo = {
+      web:+APP_VERSION, // la app usa su copia si la publicada es más vieja
       evento:function(k){ // abrieron MIDOSIS desde una alarma, o suena con MIDOSIS a la vista
         suena = k;
         if(MENU.indexOf(viewNow) >= 0 && k !== 'comer' && k !== 'grasa' && sync.rol !== 'off') swapView('view-sensor');
