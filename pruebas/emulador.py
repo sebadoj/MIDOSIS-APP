@@ -79,7 +79,7 @@ if os.path.exists(NUEVA):
 print(adb('install', sys.argv[3]).stdout); midosis(); time.sleep(25); foto('00-final'); ok('el APK final abre', 'uy.midosis' in sh('dumpsys activity activities | grep -i ResumedActivity') and 'FATAL' not in adb('logcat', '-d', '-s', 'AndroidRuntime').stdout)
 ok('el APK final no trae las piezas de prueba', '.Prueba' not in sh(f'dumpsys package {P}')); adb('uninstall', P)
 print(adb('install', '-r', '-g', sys.argv[2]).stdout); sh('input keyevent 82')
-midosis(); ok('la página abre y es la última', espera(lambda: js('window.__midosisNativo&&__midosisNativo.web') == int(re.search(r'WEB = (\d+)', open('app/src/main/java/uy/midosis/guardian/MainActivity.kt').read()).group(1)), 60), bit()); foto('01-conectar'); ok('abre sin conectar', 'uy.midosis' in sh('dumpsys activity activities | grep -i ResumedActivity'))
+midosis(); ok('la página abre y es la última', espera(lambda: js('window.__midosisNativo&&__midosisNativo.web') == int(re.search(r'WEB = (\d+)', open('app/src/main/java/uy/midosis/guardian/MainActivity.kt').read()).group(1)), 60), bit()); print('\n'.join('   ' + l[:240] for l in adb('logcat', '-b', 'events,system', '-d').stdout.split('\n') if P in l and re.search(r'am_kill|am_crash|am_proc_died|Killing|Force stop', l))[-3000:]); foto('01-conectar'); ok('abre sin conectar', 'uy.midosis' in sh('dumpsys activity activities | grep -i ResumedActivity'))
 cfg('--es url http://10.0.2.2:8099/exec --es clave prueba'); sh(f'am force-stop {P}'); abrir(); time.sleep(6); foto('02-principal-sin-bateria')
 sh(f'dumpsys deviceidle whitelist +{P}'); sh('input keyevent 3'); abrir(); time.sleep(3)
 ok('notificación fija con 112', '112' in notif(), notif()); foto('03-principal')
